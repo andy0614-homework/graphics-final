@@ -47,6 +47,7 @@ private:
 	double hurtTime = -10.0;
 	glm::vec3 hurtFrom{0.0f};
 	double bossTime = -10.0;
+	double beachTime = -10.0;
 };
 
 }  // namespace ui

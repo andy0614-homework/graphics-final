@@ -98,6 +98,7 @@ private:
 	Mesh parts[CREATURE_COUNT];
 	WeaponMesh weapons[WEAPON_COUNT];
 	Mesh supportHand;
+	Mesh people[core::BEACH_PEOPLE];
 	Effects effects;
 	Mesh marker;
 	Mesh water;

@@ -7,7 +7,7 @@
 
 namespace render {
 
-constexpr int CREATURE_COUNT = 6;
+constexpr int CREATURE_COUNT = 8;
 constexpr int WEAPON_COUNT = 4;
 
 // Body and moving part of one enemy type (same order as core::Combat); +z is its face.
@@ -33,5 +33,9 @@ void buildWeapon(int index, WeaponMesh& weapon);
 // The other hand, shown while it brings the new magazine.
 // 另一隻手，換彈匣時出現。
 void buildSupportHand(Mesh& mesh);
+
+// A person lying on a towel on the beach.
+// 躺在沙灘浴巾上的遊客。
+void buildPerson(Mesh& mesh, int index);
 
 }  // namespace render

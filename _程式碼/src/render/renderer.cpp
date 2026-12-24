@@ -185,6 +185,10 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 	}
 	buildSupportHand(supportHand);
 	supportHand.upload();
+	for (int i = 0; i < core::BEACH_PEOPLE; ++i) {
+		buildPerson(people[i], i);
+		people[i].upload();
+	}
 	for (int layer = 0; layer < 3; ++layer) {
 		buildDetail(details[layer], layer);
 		details[layer].upload();
@@ -302,24 +306,31 @@ void Renderer::drawCreature(int type, glm::mat4 placed, float age) {
 	float size = CREATURE_SIZE;
 	if (type == core::BOSS_TYPE) {
 		size *= BOSS_SCALE;
-	} else if (type == core::PUFFER_TYPE) {
-		size *= 1.0f + 0.12f * std::sin(age * 5.0f);
+	} else if (type > core::BOSS_TYPE) {
+		// Bigger so they can be spotted from the train.
+		// 放大，從列車上才看得到。
+		size *= 1.5f;
 	}
 	placed = glm::scale(placed, glm::vec3(size));
 	sceneShader.set("uModel", placed);
 	bodies[type].draw();
-	if (type == 2) {
-		// Tentacles sway.
-		// 觸手擺動。
-		sceneShader.set("uModel", glm::rotate(placed, std::sin(age * 3.0f) * 0.25f, nose));
+	if (type == core::CRAB_TYPE) {
+		// Claws snap up and down.
+		// 螯上下夾動。
+		const glm::mat4 lifted =
+		    glm::translate(placed, glm::vec3(0.0f, 0.18f * std::abs(std::sin(age * 7.0f)), 0.0f));
+		sceneShader.set("uModel", lifted);
 		parts[type].draw();
 		return;
 	}
-	if (type == 3) {
-		sceneShader.set("uModel", glm::rotate(placed, age * 4.0f, up));
+	if (type == core::OCTOPUS_TYPE) {
+		// Arms swirl.
+		// 腕足扭動。
+		sceneShader.set("uModel", glm::rotate(placed, std::sin(age * 3.0f) * 0.3f, up));
 		parts[type].draw();
 		return;
 	}
+
 	// Two wings or fins flapping in mirror.
 	// 兩片翅膀或鰭鏡像拍動。
 	float beat = 10.0f;
@@ -346,10 +357,28 @@ void Renderer::drawCombat(const core::Game& game) {
 		if (enemy.isTowerHunter) {
 			goal = game.towerPosition();
 		}
+		if (enemy.victim >= 0) {
+			goal = core::beachSpot(game.towerPosition(), enemy.victim);
+		}
 		const glm::vec3 to = goal - enemy.position;
 		const float turn = std::atan2(to.x, to.z);
 		const glm::mat4 placed = glm::translate(glm::mat4(1.0f), enemy.position);
 		drawCreature(enemy.type, glm::rotate(placed, turn, up), enemy.age);
+	}
+	const std::vector<float>& beach = game.combat().people();
+	for (size_t i = 0; i < beach.size(); ++i) {
+		if (beach[i] <= 0.0f) {
+			continue;
+		}
+		const int index = static_cast<int>(i);
+		const glm::vec3 spot = core::beachSpot(game.towerPosition(), index);
+		// Heads point inland, feet toward the sea.
+		// 頭朝內陸、腳朝海。
+		const float turn =
+		    std::atan2(spot.x - game.towerPosition().x, spot.z - game.towerPosition().z);
+		const glm::mat4 placed = glm::translate(glm::mat4(1.0f), spot);
+		sceneShader.set("uModel", glm::scale(glm::rotate(placed, turn, up), glm::vec3(1.3f)));
+		people[i].draw();
 	}
 	for (const Corpse& body : effects.corpses()) {
 		const glm::mat4 placed = glm::translate(glm::mat4(1.0f), body.position);

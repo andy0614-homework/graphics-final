@@ -70,6 +70,8 @@ const Entry ENTRIES[static_cast<int>(Text::Count)] = {
     {"檔案操作失敗", "File operation failed"},
     {"近戰", "Melee"},
     {"王來了！", "The boss is here!"},
+    {"遊客", "Visitors"},
+    {"沙灘被攻擊！", "The beach is under attack!"},
 };
 
 }  // namespace

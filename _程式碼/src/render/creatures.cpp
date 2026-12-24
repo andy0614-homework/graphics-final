@@ -48,69 +48,127 @@ void buildGull(Mesh& body, Mesh& wing) {
 	wing.addTriangle({0.6f, 0.02f, -0.45f}, {2.1f, 0.0f, -0.55f}, {1.35f, 0.05f, 0.05f}, GREY);
 }
 
-void buildFish(Mesh& body, Mesh& fin) {
-	const glm::vec4 scale(0.24f, 0.55f, 0.55f, 0.1f);
-	const glm::vec4 lip(0.80f, 0.30f, 0.30f, 0.1f);
-	body.addBall({0.0f, 0.0f, 0.0f}, {0.32f, 0.45f, 0.8f}, scale);
-	addEyes(body, {0.0f, 0.22f, 0.55f}, 0.27f, 0.2f);
-	body.addBall({0.0f, -0.16f, 0.76f}, {0.22f, 0.1f, 0.14f}, lip);
-	body.addTriangle({0.0f, 0.0f, -0.7f}, {0.0f, 0.55f, -1.3f}, {0.0f, -0.55f, -1.3f}, scale);
-	body.addTriangle({0.0f, 0.0f, -0.7f}, {0.0f, -0.55f, -1.3f}, {0.0f, 0.55f, -1.3f}, scale);
-	fin.addTriangle({0.28f, 0.0f, 0.25f}, {1.15f, 0.1f, -0.35f}, {0.28f, 0.0f, -0.35f}, STEEL);
-	fin.addTriangle({0.28f, 0.0f, -0.35f}, {1.15f, 0.1f, -0.35f}, {0.28f, 0.0f, 0.25f}, STEEL);
+// Colours and proportions that tell the birds apart.
+// 區分各種鳥的顏色與比例。
+struct BirdLook {
+	glm::vec4 body;
+	glm::vec4 head;
+	glm::vec4 wing;
+	glm::vec4 beak;
+	float span;
+	float chord;
+};
+
+// A shared bird shape: body, head, eyes, beak, feet and one wing.
+// 共用鳥形：身體、頭、眼、嘴、腳與一片翅膀。
+void addBird(Mesh& body, Mesh& wing, const BirdLook& look, float eye) {
+	body.addBall({0.0f, -0.05f, -0.2f}, {0.45f, 0.42f, 0.75f}, look.body);
+	body.addBall({0.0f, 0.55f, 0.42f}, {0.45f, 0.42f, 0.4f}, look.head);
+	addEyes(body, {0.0f, 0.66f, 0.72f}, 0.22f, eye);
+	for (float side : {-0.2f, 0.2f}) {
+		body.addBeam({side, -0.4f, -0.15f}, {side, -0.85f, -0.2f}, 0.08f, look.beak);
+		body.addBlock({side, -0.88f, -0.1f}, {0.22f, 0.05f, 0.3f}, look.beak);
+	}
+	const glm::vec3 root(0.35f, 0.05f, 0.25f);
+	const glm::vec3 back(0.35f, 0.05f, 0.25f - look.chord);
+	const glm::vec3 tip(0.35f + look.span, 0.05f, -look.chord * 0.8f);
+	const glm::vec3 elbow(0.35f + look.span * 0.55f, 0.08f, 0.2f);
+	// Two windings so the wing shows from both sides.
+	// 正反兩面都畫，翅膀上下都看得到。
+	wing.addTriangle(root, elbow, back, look.wing);
+	wing.addTriangle(back, elbow, root, look.wing);
+	wing.addTriangle(back, elbow, tip, look.wing);
+	wing.addTriangle(tip, elbow, back, look.wing);
 }
 
-void buildJelly(Mesh& body, Mesh& tentacles) {
-	const glm::vec4 dome(0.72f, 0.38f, 0.62f, 0.3f);
-	body.addBall({0.0f, 0.35f, 0.0f}, {1.25f, 1.0f, 1.25f}, dome);
-	body.addFrustum({0.0f, -0.45f, 0.0f}, 0.8f, 1.05f, 0.35f, 9, dome);
-	addEyes(body, {0.0f, 0.55f, 1.05f}, 0.42f, 0.34f);
-	body.addBlock({0.0f, 0.0f, 1.2f}, {0.5f, 0.07f, 0.07f}, PUPIL);
-	for (int i = 0; i < 4; ++i) {
-		const float x = -0.6f + 0.4f * i;
-		const float z = 0.35f - 0.7f * (i % 2);
-		tentacles.addBeam({x, -0.4f, z}, {x * 1.3f, -1.3f, z}, 0.14f, dome);
-		tentacles.addBeam({x * 1.3f, -1.3f, z}, {x, -2.0f, z * 0.5f}, 0.1f, dome);
+void buildSwift(Mesh& body, Mesh& wing) {
+	const glm::vec4 navy(0.13f, 0.20f, 0.45f, 0.1f);
+	const glm::vec4 cream(0.93f, 0.88f, 0.74f, 0.1f);
+	addBird(body, wing, {navy, navy, navy, METAL, 2.1f, 0.55f}, 0.17f);
+	body.addBall({0.0f, 0.38f, 0.62f}, {0.24f, 0.17f, 0.18f}, cream);
+	body.addBeam({0.0f, 0.55f, 0.75f}, {0.0f, 0.5f, 1.05f}, 0.1f, METAL);
+	// Forked tail.
+	// 剪刀尾。
+	for (float side : {-1.0f, 1.0f}) {
+		body.addBeam({0.1f * side, 0.0f, -0.8f}, {0.55f * side, 0.05f, -1.75f}, 0.14f, navy);
 	}
 }
 
-void buildSaucer(Mesh& body, Mesh& lights) {
-	const glm::vec4 alien(0.34f, 0.72f, 0.32f, 0.15f);
-	body.addFrustum({0.0f, -0.45f, 0.0f}, 0.9f, 2.2f, 0.45f, 10, METAL);
-	body.addFrustum({0.0f, 0.0f, 0.0f}, 2.2f, 1.0f, 0.4f, 10, STEEL);
-	body.addBall({0.0f, 0.85f, 0.0f}, {0.65f, 0.7f, 0.65f}, alien);
-	addEyes(body, {0.0f, 1.05f, 0.55f}, 0.28f, 0.27f);
-	body.addBeam({0.0f, 1.45f, 0.0f}, {0.25f, 2.05f, 0.0f}, 0.07f, alien);
-	body.addBall({0.25f, 2.1f, 0.0f}, glm::vec3(0.15f), {1.0f, 0.3f, 0.3f, 1.0f});
-	for (int i = 0; i < 6; ++i) {
-		const float angle = 1.0472f * i;
-		const glm::vec3 spot(std::cos(angle) * 1.85f, -0.05f, std::sin(angle) * 1.85f);
-		lights.addBall(spot, glm::vec3(0.18f), {1.0f, 0.85f, 0.3f, 1.0f});
+void buildOwl(Mesh& body, Mesh& wing) {
+	const glm::vec4 brown(0.55f, 0.36f, 0.20f, 0.08f);
+	const glm::vec4 face(0.93f, 0.82f, 0.62f, 0.12f);
+	body.addBall({0.0f, -0.15f, -0.1f}, {0.75f, 0.85f, 0.7f}, brown);
+	body.addBall({0.0f, 0.75f, 0.2f}, {0.78f, 0.62f, 0.6f}, brown);
+	body.addBall({0.0f, 0.75f, 0.62f}, {0.62f, 0.48f, 0.22f}, face);
+	addEyes(body, {0.0f, 0.82f, 0.82f}, 0.3f, 0.27f);
+	body.addBeam({0.0f, 0.62f, 0.95f}, {0.0f, 0.4f, 1.05f}, 0.13f, BEAK);
+	for (float side : {-1.0f, 1.0f}) {
+		body.addBeam({0.45f * side, 1.2f, 0.25f}, {0.68f * side, 1.65f, 0.2f}, 0.15f, brown);
+		body.addBlock({0.28f * side, -1.0f, 0.1f}, {0.26f, 0.1f, 0.34f}, BEAK);
 	}
+	const glm::vec3 root(0.6f, 0.2f, 0.2f);
+	const glm::vec3 back(0.6f, 0.0f, -0.6f);
+	const glm::vec3 tip(2.0f, 0.1f, -0.4f);
+	wing.addTriangle(root, tip, back, brown);
+	wing.addTriangle(back, tip, root, brown);
 }
 
-// A blowfish covered in spikes.
-// 全身是刺的河豚。
-void buildPuffer(Mesh& body, Mesh& fin) {
-	const glm::vec4 hide(0.95f, 0.78f, 0.30f, 0.12f);
-	const glm::vec4 spike(0.55f, 0.30f, 0.12f, 0.1f);
-	body.addBall({0.0f, 0.0f, 0.0f}, glm::vec3(0.85f), hide);
-	addEyes(body, {0.0f, 0.3f, 0.72f}, 0.34f, 0.25f);
-	body.addBall({0.0f, -0.18f, 0.86f}, {0.2f, 0.14f, 0.1f}, {0.80f, 0.30f, 0.30f, 0.1f});
-	for (int ring = -1; ring <= 1; ++ring) {
-		for (int i = 0; i < 8; ++i) {
-			const float angle = 0.7854f * i + 0.4f * ring;
-			const glm::vec3 out =
-			    glm::normalize(glm::vec3(std::cos(angle), ring * 0.8f, std::sin(angle)));
-			// The face stays clear of spikes.
-			// 臉部不長刺。
-			if (out.z < 0.6f) {
-				body.addBeam(out * 0.8f, out * 1.25f, 0.09f, spike);
-			}
+void buildEagle(Mesh& body, Mesh& wing) {
+	const glm::vec4 dark(0.30f, 0.18f, 0.12f, 0.08f);
+	const glm::vec4 snow(0.95f, 0.93f, 0.88f, 0.12f);
+	addBird(body, wing, {dark, snow, dark, BEAK, 2.4f, 1.0f}, 0.15f);
+	// Hooked beak, frowning brows and a white tail.
+	// 鉤嘴、皺眉與白尾。
+	body.addBeam({0.0f, 0.55f, 0.75f}, {0.0f, 0.5f, 1.2f}, 0.26f, BEAK);
+	body.addBeam({0.0f, 0.5f, 1.2f}, {0.0f, 0.22f, 1.22f}, 0.16f, BEAK);
+	for (float side : {-1.0f, 1.0f}) {
+		body.addBeam({0.08f * side, 0.8f, 0.86f}, {0.4f * side, 0.95f, 0.72f}, 0.1f, dark);
+	}
+	body.addBlock({0.0f, 0.0f, -1.05f}, {0.7f, 0.1f, 0.6f}, snow);
+}
+
+void buildCrow(Mesh& body, Mesh& wing) {
+	const glm::vec4 black(0.07f, 0.07f, 0.11f, 0.05f);
+	const glm::vec4 bill(0.22f, 0.22f, 0.28f, 0.0f);
+	addBird(body, wing, {black, black, black, bill, 1.7f, 0.85f}, 0.2f);
+	body.addBeam({0.0f, 0.55f, 0.75f}, {0.0f, 0.42f, 1.45f}, 0.2f, bill);
+	body.addBlock({0.0f, 0.0f, -1.1f}, {0.45f, 0.09f, 0.7f}, black);
+}
+
+// Sideways crab; the claws are the moving part.
+// 橫行螃蟹；螯是會動的部件。
+void buildCrab(Mesh& body, Mesh& claws) {
+	const glm::vec4 shell(0.90f, 0.25f, 0.14f, 0.2f);
+	const glm::vec4 limb(0.72f, 0.16f, 0.10f, 0.15f);
+	body.addBall({0.0f, 0.1f, 0.0f}, {1.1f, 0.5f, 0.75f}, shell);
+	for (float side : {-1.0f, 1.0f}) {
+		body.addBeam({0.3f * side, 0.45f, 0.5f}, {0.4f * side, 1.0f, 0.65f}, 0.1f, limb);
+		addEyes(body, {0.4f * side, 1.05f, 0.68f}, 0.0f, 0.17f);
+		for (int i = 0; i < 3; ++i) {
+			const float z = 0.3f - 0.35f * i;
+			body.addBeam({0.9f * side, 0.1f, z}, {1.6f * side, 0.35f, z - 0.1f}, 0.16f, limb);
+			body.addBeam({1.6f * side, 0.35f, z - 0.1f}, {2.0f * side, -0.5f, z - 0.2f}, 0.11f,
+			             limb);
 		}
+		claws.addBeam({0.8f * side, 0.1f, 0.4f}, {1.45f * side, 0.55f, 0.95f}, 0.24f, limb);
+		claws.addBall({1.55f * side, 0.75f, 1.1f}, {0.36f, 0.42f, 0.36f}, shell);
+		claws.addBeam({1.45f * side, 1.0f, 1.2f}, {1.3f * side, 1.4f, 1.45f}, 0.16f, shell);
+		claws.addBeam({1.75f * side, 1.0f, 1.2f}, {1.85f * side, 1.35f, 1.45f}, 0.14f, shell);
 	}
-	fin.addTriangle({0.8f, 0.0f, 0.1f}, {1.3f, 0.2f, -0.3f}, {0.8f, 0.0f, -0.3f}, spike);
-	fin.addTriangle({0.8f, 0.0f, -0.3f}, {1.3f, 0.2f, -0.3f}, {0.8f, 0.0f, 0.1f}, spike);
+}
+
+void buildOctopus(Mesh& body, Mesh& arms) {
+	const glm::vec4 skin(0.62f, 0.24f, 0.62f, 0.25f);
+	body.addBall({0.0f, 0.85f, -0.1f}, {0.85f, 1.0f, 0.85f}, skin);
+	addEyes(body, {0.0f, 0.75f, 0.7f}, 0.34f, 0.28f);
+	body.addBall({0.0f, 0.35f, 0.75f}, {0.18f, 0.14f, 0.14f}, {0.9f, 0.5f, 0.5f, 0.2f});
+	for (int i = 0; i < 8; ++i) {
+		const float angle = 0.7854f * i + 0.39f;
+		const glm::vec3 out(std::cos(angle), 0.0f, std::sin(angle));
+		const glm::vec3 knee = out * 1.2f + glm::vec3(0.0f, -0.2f, 0.0f);
+		arms.addBeam(out * 0.5f + glm::vec3(0.0f, 0.2f, 0.0f), knee, 0.3f, skin);
+		arms.addBeam(knee, out * 2.0f + glm::vec3(0.0f, 0.1f, 0.0f), 0.17f, skin);
+	}
 }
 
 // The Gull King: a gull wearing a crown.
@@ -185,25 +243,21 @@ void buildShovel(WeaponMesh& weapon) {
 void buildCreature(int type, Mesh& body, Mesh& part) {
 	if (type == 0) {
 		buildGull(body, part);
-		return;
+	} else if (type == 1) {
+		buildSwift(body, part);
+	} else if (type == 2) {
+		buildOwl(body, part);
+	} else if (type == 3) {
+		buildEagle(body, part);
+	} else if (type == 4) {
+		buildCrow(body, part);
+	} else if (type == 5) {
+		buildKing(body, part);
+	} else if (type == 6) {
+		buildCrab(body, part);
+	} else {
+		buildOctopus(body, part);
 	}
-	if (type == 1) {
-		buildFish(body, part);
-		return;
-	}
-	if (type == 2) {
-		buildJelly(body, part);
-		return;
-	}
-	if (type == 3) {
-		buildSaucer(body, part);
-		return;
-	}
-	if (type == 4) {
-		buildPuffer(body, part);
-		return;
-	}
-	buildKing(body, part);
 }
 
 void buildWeapon(int index, WeaponMesh& weapon) {
@@ -220,6 +274,25 @@ void buildWeapon(int index, WeaponMesh& weapon) {
 		return;
 	}
 	buildShovel(weapon);
+}
+
+void buildPerson(Mesh& mesh, int index) {
+	const glm::vec4 towels[3] = {
+	    {0.95f, 0.30f, 0.35f, 0.15f}, {0.20f, 0.55f, 0.90f, 0.15f}, {0.98f, 0.80f, 0.20f, 0.15f}};
+	const glm::vec4& towel = towels[index % 3];
+	const glm::vec4& swim = towels[(index + 1) % 3];
+	// A thick towel also hides the uneven sand below.
+	// 厚浴巾順便遮住不平的沙地。
+	mesh.addBlock({0.0f, -0.35f, 0.0f}, {1.5f, 0.7f, 2.8f}, towel);
+	mesh.addBeam({-0.18f, 0.18f, 0.2f}, {-0.3f, 0.18f, 1.25f}, 0.22f, SKIN);
+	mesh.addBeam({0.18f, 0.18f, 0.2f}, {0.3f, 0.18f, 1.25f}, 0.22f, SKIN);
+	mesh.addBlock({0.0f, 0.22f, 0.0f}, {0.62f, 0.34f, 0.5f}, swim);
+	mesh.addBlock({0.0f, 0.25f, -0.5f}, {0.58f, 0.34f, 0.55f}, SKIN);
+	mesh.addBall({0.0f, 0.42f, -1.05f}, glm::vec3(0.34f), SKIN);
+	// Waving arms so they are easy to spot.
+	// 舉手揮舞，方便看見。
+	mesh.addBeam({-0.3f, 0.3f, -0.6f}, {-0.75f, 1.25f, -0.8f}, 0.17f, SKIN);
+	mesh.addBeam({0.3f, 0.3f, -0.6f}, {0.75f, 1.25f, -0.8f}, 0.17f, SKIN);
 }
 
 void buildSupportHand(Mesh& mesh) {

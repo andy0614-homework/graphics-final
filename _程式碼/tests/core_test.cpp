@@ -114,6 +114,18 @@ void testCombat() {
 	}
 	expect(idle.phase() == core::CombatPhase::Lost, "unopposed enemies win");
 
+	core::Combat shore;
+	int bites = 0;
+	for (int i = 0; i < 60 * 60; ++i) {
+		shore.update(1.0f / 60.0f, field);
+		for (const core::CombatEvent& event : shore.takeEvents()) {
+			if (event.kind == core::CombatEventKind::PersonHit) {
+				++bites;
+			}
+		}
+	}
+	expect(bites > 0, "sea creatures bite the people on the beach");
+
 	core::Combat fight;
 	fight.selectWeapon(2);
 	int kills = 0;

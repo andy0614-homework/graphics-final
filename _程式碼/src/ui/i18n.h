@@ -65,6 +65,8 @@ enum class Text {
 	TrackFailed,
 	Melee,
 	BossArrives,
+	People,
+	BeachAttacked,
 	Count
 };
 

@@ -22,11 +22,15 @@ constexpr float MASTER_VOLUME = 0.6f;
 
 // Cries: how near an enemy must be, and how often it shouts.
 // 喊叫：敵人多近才叫、多久叫一次。
-constexpr float CRY_RANGE = 24.0f;
+constexpr float CRY_RANGE = 30.0f;
 constexpr float CRY_REPEAT = 1.5f;
 constexpr float CRY_GAP = 0.22f;
-constexpr int CRY_VOICES = 4;
-constexpr float CRY_SECONDS = 0.9f;
+constexpr int CRY_VOICES = 2;
+constexpr int CRY_COUNT = 8;
+// One recording per enemy type, same order as core::Combat.
+// 每種敵人一段錄音，順序同 core::Combat。
+const char* const CRY_NAMES[CRY_COUNT] = {"gull", "swift", "owl",    "eagle",
+                                          "crow", "king",  "splash", "splash"};
 
 // Low-passed noise plus a sliding sine, shaped by one decaying envelope.
 // 低通雜訊加滑音正弦，套一個衰減包絡。
@@ -80,36 +84,33 @@ std::vector<float> synthesise(const Recipe& recipe) {
 	return samples;
 }
 
-// Three shouted "ah" syllables: harmonics shaped by the vowel's two formants.
-// 三聲「啊」：依母音的兩個共振峰調整泛音。
-// Muffled keeps less treble, for enemies behind the player.
-// muffled 版高頻較少，用於玩家背後的敵人。
-std::vector<float> synthesiseCry(bool isMuffled) {
-	const int count = static_cast<int>(CRY_SECONDS * SAMPLE_RATE);
-	std::vector<float> samples(static_cast<size_t>(count), 0.0f);
-	float phase = 0.0f;
+// Read a WAV file as mono samples; empty when it is missing.
+// 把 WAV 讀成單聲道取樣；檔案不存在時回傳空的。
+std::vector<float> decodeSound(const std::filesystem::path& file) {
+	std::vector<float> samples;
+	ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 1, SAMPLE_RATE);
+	ma_decoder decoder;
+	if (ma_decoder_init_file_w(file.wstring().c_str(), &config, &decoder) != MA_SUCCESS) {
+		LOG_WARN("missing sound " + file.filename().u8string());
+		return samples;
+	}
+	float chunk[4096];
+	ma_uint64 count = 0;
+	while (ma_decoder_read_pcm_frames(&decoder, chunk, 4096, &count) == MA_SUCCESS && count > 0) {
+		samples.insert(samples.end(), chunk, chunk + count);
+	}
+	ma_decoder_uninit(&decoder);
+	return samples;
+}
+
+// Low-pass and quieter, for enemies behind the player.
+// 低通並降音量，用於玩家背後的敵人。
+std::vector<float> muffle(const std::vector<float>& source) {
+	std::vector<float> samples = source;
 	float filtered = 0.0f;
-	for (int i = 0; i < count; ++i) {
-		const float time = static_cast<float>(i) / SAMPLE_RATE;
-		const float done = static_cast<float>(i) / count;
-		const float pitch = 430.0f - 90.0f * done + 14.0f * std::sin(time * 38.0f);
-		phase += 6.2831853f * pitch / SAMPLE_RATE;
-		float voice = 0.0f;
-		for (int k = 1; k <= 10; ++k) {
-			const float low = (k * pitch - 850.0f) / 260.0f;
-			const float high = (k * pitch - 1250.0f) / 320.0f;
-			const float weight = std::exp(-low * low) + 0.6f * std::exp(-high * high) + 0.12f / k;
-			voice += std::sin(phase * k) * weight;
-		}
-		float smooth = 1.0f;
-		if (isMuffled) {
-			smooth = 0.08f;
-		}
-		filtered += (voice - filtered) * smooth;
-		const float syllable = std::fmod(time, 0.3f) / 0.3f;
-		const float shape = std::sin(3.14159265f * std::min(syllable / 0.85f, 1.0f));
-		samples[static_cast<size_t>(i)] =
-		    std::clamp(filtered * 0.22f, -1.0f, 1.0f) * shape * (1.0f - done * 0.4f);
+	for (float& sample : samples) {
+		filtered += (sample - filtered) * 0.12f;
+		sample = filtered * 0.8f;
 	}
 	return samples;
 }
@@ -131,10 +132,10 @@ struct Audio::Device {
 
 	// Positional voices: index 0 is clear, 1 muffled.
 	// 有方位的聲道：0 清晰、1 悶。
-	std::vector<float> crySamples[2];
-	Voice cries[2][CRY_VOICES];
-	int crySpeaker[2][CRY_VOICES] = {};
-	int nextCry = 0;
+	std::vector<float> crySamples[CRY_COUNT][2];
+	Voice cries[CRY_COUNT][2][CRY_VOICES];
+	int crySpeaker[CRY_COUNT][2][CRY_VOICES] = {};
+	int nextCry[CRY_COUNT] = {};
 	float cryGap = 0.0f;
 	std::map<int, float> cryWait;
 
@@ -174,10 +175,12 @@ Audio::~Audio() {
 			}
 		}
 	}
-	for (int kind = 0; kind < 2; ++kind) {
-		for (Voice& voice : device->cries[kind]) {
-			if (voice.isReady) {
-				ma_sound_uninit(&voice.sound);
+	for (int bird = 0; bird < CRY_COUNT; ++bird) {
+		for (int kind = 0; kind < 2; ++kind) {
+			for (Voice& voice : device->cries[bird][kind]) {
+				if (voice.isReady) {
+					ma_sound_uninit(&voice.sound);
+				}
 			}
 		}
 	}
@@ -205,16 +208,25 @@ bool Audio::init(const std::filesystem::path& assets) {
 			}
 		}
 	}
-	for (int kind = 0; kind < 2; ++kind) {
-		device->crySamples[kind] = synthesiseCry(kind == 1);
-		for (Voice& voice : device->cries[kind]) {
-			device->loadSamples(device->crySamples[kind], voice);
-			if (voice.isReady) {
-				ma_sound_set_min_distance(&voice.sound, 8.0f);
-				ma_sound_set_rolloff(&voice.sound, 0.6f);
+	for (int bird = 0; bird < CRY_COUNT; ++bird) {
+		const std::filesystem::path file =
+		    assets / "sounds" / (std::string("cry_") + CRY_NAMES[bird] + ".wav");
+		device->crySamples[bird][0] = decodeSound(file);
+		if (device->crySamples[bird][0].empty()) {
+			continue;
+		}
+		device->crySamples[bird][1] = muffle(device->crySamples[bird][0]);
+		for (int kind = 0; kind < 2; ++kind) {
+			for (Voice& voice : device->cries[bird][kind]) {
+				device->loadSamples(device->crySamples[bird][kind], voice);
+				if (voice.isReady) {
+					ma_sound_set_min_distance(&voice.sound, 9.0f);
+					ma_sound_set_rolloff(&voice.sound, 0.55f);
+				}
 			}
 		}
 	}
+
 	return true;
 }
 
@@ -244,6 +256,8 @@ void Audio::playEvents(const std::vector<core::CombatEvent>& events) {
 			play(Sound::Hurt);
 		} else if (event.kind == core::CombatEventKind::TowerHit) {
 			play(Sound::Tower);
+		} else if (event.kind == core::CombatEventKind::PersonHit) {
+			play(Sound::Hurt);
 		} else if (event.kind == core::CombatEventKind::Reload) {
 			play(Sound::Reload);
 		} else {
@@ -288,19 +302,23 @@ void Audio::updateCries(const core::Game& game, const render::View& view, float 
 	}
 	for (const core::Enemy& enemy : game.combat().enemies()) {
 		const glm::vec3 offset = enemy.position - view.eye;
+		const int bird = std::clamp(enemy.type, 0, CRY_COUNT - 1);
 		// Keep playing cries attached to their enemy.
-		// 正在播放的喊叫跟著敵人移動。
+		// 正在播放的叫聲跟著敵人移動。
 		for (int kind = 0; kind < 2; ++kind) {
 			for (int i = 0; i < CRY_VOICES; ++i) {
-				if (device->crySpeaker[kind][i] == enemy.id && device->cries[kind][i].isReady) {
-					ma_sound_set_position(&device->cries[kind][i].sound, offset.x, offset.y,
-					                      offset.z);
+				Voice& playing = device->cries[bird][kind][i];
+				if (device->crySpeaker[bird][kind][i] == enemy.id && playing.isReady) {
+					ma_sound_set_position(&playing.sound, offset.x, offset.y, offset.z);
 				}
 			}
 		}
+
 		float range = CRY_RANGE;
-		if (enemy.type == core::BOSS_TYPE) {
-			range = CRY_RANGE * 2.0f;
+		if (enemy.type >= core::BOSS_TYPE) {
+			// The boss and the beach are heard from farther away.
+			// Boss 與沙灘的聲音傳得較遠。
+			range = CRY_RANGE * 2.5f;
 		}
 		if (glm::length(offset) > range || device->cryGap > 0.0f ||
 		    device->cryWait[enemy.id] > 0.0f) {
@@ -310,17 +328,20 @@ void Audio::updateCries(const core::Game& game, const render::View& view, float 
 		if (glm::dot(glm::normalize(offset), forward) < 0.0f) {
 			kind = 1;
 		}
-		const int slot = device->nextCry;
-		device->nextCry = (slot + 1) % CRY_VOICES;
-		Voice& voice = device->cries[kind][slot];
+		const int slot = device->nextCry[bird];
+		device->nextCry[bird] = (slot + 1) % CRY_VOICES;
+		Voice& voice = device->cries[bird][kind][slot];
 		if (!voice.isReady) {
 			continue;
 		}
-		float pitch = 0.85f + 0.07f * (enemy.id % 6);
+		// Slight differences so a flock does not sound like one bird.
+		// 音高略有差異，一群鳥才不像同一隻。
+		float pitch = 0.92f + 0.04f * (enemy.id % 5);
 		if (enemy.type == core::BOSS_TYPE) {
-			pitch = 0.5f;
+			pitch = 0.7f;
 		}
-		device->crySpeaker[kind][slot] = enemy.id;
+		device->crySpeaker[bird][kind][slot] = enemy.id;
+
 		ma_sound_set_pitch(&voice.sound, pitch);
 		ma_sound_set_position(&voice.sound, offset.x, offset.y, offset.z);
 		ma_sound_seek_to_pcm_frame(&voice.sound, 0);

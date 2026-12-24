@@ -232,13 +232,31 @@ void drawFriendBars(const core::Game& game, const render::View& view, Language l
 	              scale);
 }
 
+// Green bars over the people who have been bitten.
+// 被咬過的遊客頭上顯示綠色血條。
+void drawPeopleBars(const core::Game& game, const render::View& view, float scale) {
+	const std::vector<float>& beach = game.combat().people();
+	for (size_t i = 0; i < beach.size(); ++i) {
+		if (beach[i] <= 0.0f || beach[i] >= core::PERSON_HEALTH) {
+			continue;
+		}
+		const glm::vec3 spot = core::beachSpot(game.towerPosition(), static_cast<int>(i));
+		ImVec2 screen;
+		if (projectToScreen(view, spot + glm::vec3(0.0f, 3.0f, 0.0f), screen)) {
+			drawHealthBar(screen, 60.0f * scale, beach[i] / core::PERSON_HEALTH, FRIEND_COLOR,
+			              scale);
+		}
+	}
+}
+
 // Level, phase and enemies left, in the card under the title.
 // 標題下方顯示關卡、階段與剩餘敵人。
 void drawStatus(const core::Game& game, Language language, float scale) {
 	const core::Combat& fight = game.combat();
-	const std::string level = std::string(translate(Text::Level, language)) + " " +
-	                          std::to_string(fight.level()) + " / " +
-	                          std::to_string(fight.levelCount());
+	const std::string level =
+	    std::string(translate(Text::Level, language)) + " " + std::to_string(fight.level()) +
+	    " / " + std::to_string(fight.levelCount()) + "    " + translate(Text::People, language) +
+	    " " + std::to_string(fight.peopleLeft()) + " / " + std::to_string(core::BEACH_PEOPLE);
 	Text phase = Text::PhaseRush;
 	if (fight.phase() == core::CombatPhase::Defend) {
 		phase = Text::PhaseDefend;
@@ -445,6 +463,10 @@ void CombatView::add(const std::vector<core::CombatEvent>& events) {
 			hurtFrom = event.from;
 			continue;
 		}
+		if (event.kind == core::CombatEventKind::PersonHit) {
+			beachTime = now;
+			continue;
+		}
 		if (event.kind == core::CombatEventKind::BossArrive) {
 			bossTime = now;
 			continue;
@@ -573,6 +595,12 @@ void CombatView::draw(core::Game& game, const render::View& view, Language langu
 	drawHurtArrow(view, scale);
 	drawBossBanner(language);
 	drawEnemyMarks(game, view, scale);
+	drawPeopleBars(game, view, scale);
+	if (ImGui::GetTime() - beachTime < 1.5) {
+		const ImVec2 screen = ImGui::GetIO().DisplaySize;
+		drawLabel(ImVec2(screen.x * 0.5f, screen.y * 0.23f), ImGui::GetFontSize() * 1.6f,
+		          WARN_COLOR, translate(Text::BeachAttacked, language));
+	}
 	drawNumbers(view, scale);
 	drawKills(game, language, scale);
 	drawFriendBars(game, view, language, scale);

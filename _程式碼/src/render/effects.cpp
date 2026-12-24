@@ -85,7 +85,8 @@ void Effects::add(const std::vector<core::CombatEvent>& events, const glm::vec3&
 			continue;
 		}
 		const bool isBlow = event.kind == core::CombatEventKind::HeroHit ||
-		                    event.kind == core::CombatEventKind::TowerHit;
+		                    event.kind == core::CombatEventKind::TowerHit ||
+		                    event.kind == core::CombatEventKind::PersonHit;
 		if (isBlow) {
 			burst(event.position, 24, 10.0f);
 		}

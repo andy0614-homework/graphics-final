@@ -34,6 +34,17 @@ constexpr float BOSS_REACH = 24.0f;
 constexpr float BOSS_REST = 4.0f;
 constexpr float BOSS_TURN = 0.35f;
 constexpr float BOSS_MINION_SECONDS = 10.0f;
+// The beach: ring radius, height, and where creatures surface.
+// 沙灘：環半徑、高度，以及海中生物浮出的距離。
+constexpr float BEACH_RADIUS = 10.6f;
+constexpr float BEACH_HEIGHT = 0.9f;
+constexpr float SURFACE_RADIUS = 23.0f;
+constexpr float BITE_REACH = 2.0f;
+constexpr float SEA_SPAWN_SECONDS = 5.0f;
+
+bool isSeaType(int type) {
+	return type > BOSS_TYPE;
+}
 
 CombatText readText(const Json& block, const CombatText& fallback) {
 	return {block.value("zh", fallback.chinese), block.value("en", fallback.english)};
@@ -62,6 +73,12 @@ EnemyType readEnemy(const Json& item, const EnemyType& base) {
 
 }  // namespace
 
+glm::vec3 beachSpot(const glm::vec3& tower, int index) {
+	const float angle = 6.2831853f * index / BEACH_PEOPLE + 0.3f;
+	return {tower.x + std::cos(angle) * BEACH_RADIUS, BEACH_HEIGHT,
+	        tower.z + std::sin(angle) * BEACH_RADIUS};
+}
+
 // Order matters: the models in the renderer follow the same order.
 // 順序固定：renderer 的模型依同樣順序。
 Combat::Combat()
@@ -70,13 +87,16 @@ Combat::Combat()
 	          {{"步槍", "Rifle"}, 1.0f, 0.1f, 160.0f, true, false, 30, 1.8f},
 	          {{"鐵鏟", "Shovel"}, 6.0f, 0.55f, 6.0f, false, true, 0, 0.0f}},
       types{{{"呆海鷗", "Derp gull"}, 4.0f, 7.0f, 8.0f, 1.9f, 1},
-	        {{"飛魚", "Flying fish"}, 2.0f, 12.0f, 5.0f, 1.4f, 2},
-	        {{"水母氣球", "Jelly balloon"}, 10.0f, 4.0f, 15.0f, 2.6f, 3},
-	        {{"怪飛碟", "Odd saucer"}, 20.0f, 5.0f, 22.0f, 3.2f, 4},
-	        {{"氣鼓河豚", "Puffed blowfish"}, 6.0f, 8.0f, 9.0f, 1.8f, 1},
-	        {{"海鷗王", "Gull King"}, 36.0f, 6.0f, 14.0f, 5.5f, 1}},
+	        {{"雨燕", "Swift"}, 2.0f, 12.0f, 5.0f, 1.4f, 2},
+	        {{"貓頭鷹", "Owl"}, 10.0f, 4.0f, 15.0f, 2.4f, 3},
+	        {{"老鷹", "Eagle"}, 20.0f, 5.0f, 22.0f, 3.0f, 4},
+	        {{"烏鴉", "Crow"}, 6.0f, 8.0f, 9.0f, 1.8f, 1},
+	        {{"海鷗王", "Gull King"}, 36.0f, 6.0f, 14.0f, 5.5f, 1},
+	        {{"螃蟹", "Crab"}, 4.0f, 2.2f, 6.0f, 3.0f, 1},
+	        {{"章魚", "Octopus"}, 8.0f, 1.8f, 9.0f, 3.2f, 2}},
       win{"燈塔保住了，列車平安！", "The lighthouse stands. The train is safe!"},
       lose{"守不住了……", "We could not hold them..."} {
+	beach.assign(BEACH_PEOPLE, PERSON_HEALTH);
 	refill();
 }
 
@@ -128,6 +148,11 @@ void Combat::startLevel(int number) {
 	spawnWait = 2.0f;
 	quota = 0;
 	isBossWaiting = true;
+	// Everyone is back on the beach at the start of a level.
+	// 每關開始時遊客都回到沙灘。
+	beach.assign(BEACH_PEOPLE, PERSON_HEALTH);
+	seaQuota = 0;
+	seaWait = 4.0f;
 	refill();
 }
 
@@ -178,7 +203,7 @@ float Combat::random() {
 int Combat::pickType() {
 	std::vector<int> unlocked;
 	for (size_t i = 0; i < types.size(); ++i) {
-		if (static_cast<int>(i) != BOSS_TYPE && types[i].fromLevel <= current) {
+		if (static_cast<int>(i) < BOSS_TYPE && types[i].fromLevel <= current) {
 			unlocked.push_back(static_cast<int>(i));
 		}
 	}
@@ -201,7 +226,7 @@ void Combat::spawn(const Battlefield& field, bool isTowerHunter) {
 	const int type = pickType();
 	const float health = types[type].health;
 	flock.push_back({nextId, type, center + around, health, random() * 3.0f, false, isTowerHunter,
-	                 0.0f, health});
+	                 0.0f, health, -1});
 	++nextId;
 }
 
@@ -210,7 +235,7 @@ void Combat::spawnBoss(const Battlefield& field) {
 	const float health = types[BOSS_TYPE].health * (0.6f + 0.4f * current);
 	// Its health bar shows from the start.
 	// Boss 血條一出場就顯示。
-	flock.push_back({nextId, BOSS_TYPE, spot, health, 0.0f, true, false, 0.0f, health});
+	flock.push_back({nextId, BOSS_TYPE, spot, health, 0.0f, true, false, 0.0f, health, -1});
 	++nextId;
 	isBossWaiting = false;
 	minionWait = BOSS_MINION_SECONDS;
@@ -218,6 +243,65 @@ void Combat::spawnBoss(const Battlefield& field) {
 	// 大戰前喘口氣。
 	hero = std::min(hero + heroMax * 0.35f, heroMax);
 	events.push_back({CombatEventKind::BossArrive, spot, spot, BOSS_TYPE, 0.0f, false});
+}
+
+int Combat::pickPerson() {
+	std::vector<int> standing;
+	for (size_t i = 0; i < beach.size(); ++i) {
+		if (beach[i] > 0.0f) {
+			standing.push_back(static_cast<int>(i));
+		}
+	}
+	if (standing.empty()) {
+		return -1;
+	}
+	const int count = static_cast<int>(standing.size());
+	return standing[std::min(static_cast<int>(random() * count), count - 1)];
+}
+
+void Combat::spawnSeaCreature(const Battlefield& field) {
+	const int victim = pickPerson();
+	if (victim < 0) {
+		return;
+	}
+	int type = CRAB_TYPE;
+	if (types[OCTOPUS_TYPE].fromLevel <= current && random() < 0.4f) {
+		type = OCTOPUS_TYPE;
+	}
+	// Surface straight out to sea from the chosen person.
+	// 從目標外側的海面浮出。
+	const glm::vec3 spot = beachSpot(field.tower, victim);
+	const glm::vec3 outward =
+	    glm::normalize(glm::vec3(spot.x - field.tower.x, 0.0f, spot.z - field.tower.z));
+	glm::vec3 start = spot + outward * (SURFACE_RADIUS - BEACH_RADIUS);
+	start.y = 0.0f;
+	const float health = types[type].health;
+	flock.push_back({nextId, type, start, health, 0.0f, false, false, 0.0f, health, victim});
+	++nextId;
+}
+
+void Combat::moveSeaCreature(Enemy& creature, float seconds, const Battlefield& field) {
+	if (creature.victim < 0 || beach[creature.victim] <= 0.0f) {
+		creature.victim = pickPerson();
+		creature.windUp = 0.0f;
+	}
+	if (creature.victim < 0) {
+		return;
+	}
+	const EnemyType& type = types[creature.type];
+	const glm::vec3 goal = beachSpot(field.tower, creature.victim);
+	const glm::vec3 to = goal - creature.position;
+	if (glm::length(to) > BITE_REACH) {
+		creature.position += glm::normalize(to) * type.speed * seconds;
+		return;
+	}
+	creature.windUp += seconds;
+	if (creature.windUp >= ATTACK_WINDUP) {
+		beach[creature.victim] = std::max(beach[creature.victim] - type.damage, 0.0f);
+		events.push_back({CombatEventKind::PersonHit, goal, creature.position, creature.type,
+		                  type.damage, false});
+		creature.windUp = 0.0f;
+	}
 }
 
 void Combat::moveBoss(Enemy& boss, float seconds, const Battlefield& field) {
@@ -267,6 +351,12 @@ void Combat::spawnEnemies(float seconds, const Battlefield& field) {
 		minionWait = BOSS_MINION_SECONDS;
 		spawn(field, false);
 	}
+	seaWait -= seconds;
+	if (stage == CombatPhase::Defend && seaQuota > 0 && seaWait <= 0.0f) {
+		spawnSeaCreature(field);
+		--seaQuota;
+		seaWait = SEA_SPAWN_SECONDS;
+	}
 	spawnWait -= seconds;
 	if (spawnWait > 0.0f) {
 		return;
@@ -294,11 +384,13 @@ void Combat::advancePhase(float seconds, const Battlefield& field) {
 		if ((isNear && phaseTime > RUSH_MIN_SECONDS) || phaseTime > RUSH_MAX_SECONDS) {
 			stage = CombatPhase::Defend;
 			quota = 4 + 3 * current;
+			seaQuota = 2 + current;
 			phaseTime = 0.0f;
 		}
 		return;
 	}
-	if (stage == CombatPhase::Defend && quota == 0 && !isBossWaiting && flock.empty()) {
+	const bool isAllSpawned = quota == 0 && seaQuota == 0 && !isBossWaiting;
+	if (stage == CombatPhase::Defend && isAllSpawned && flock.empty()) {
 		stage = CombatPhase::Cleared;
 		phaseTime = 0.0f;
 		if (current >= lastLevel) {
@@ -320,6 +412,11 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 	for (Enemy& enemy : flock) {
 		const EnemyType& type = types[enemy.type];
 		enemy.age += seconds;
+		if (isSeaType(enemy.type)) {
+			moveSeaCreature(enemy, seconds, field);
+			alive.push_back(enemy);
+			continue;
+		}
 		if (enemy.type == BOSS_TYPE) {
 			moveBoss(enemy, seconds, field);
 			alive.push_back(enemy);
@@ -354,9 +451,9 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 		const float speed = type.speed * (1.0f + 0.08f * (current - 1));
 		enemy.position += glm::normalize(toGoal) * speed * seconds;
 		enemy.position.y += std::sin(enemy.age * 3.0f) * 1.6f * seconds;
-		if (enemy.type == PUFFER_TYPE) {
-			// Blowfish swerve from side to side.
-			// 河豚左右蛇行。
+		if (enemy.type == CROW_TYPE) {
+			// Crows swerve from side to side.
+			// 烏鴉左右蛇行。
 			const glm::vec3 side = glm::cross(glm::normalize(toGoal), glm::vec3(0.0f, 1.0f, 0.0f));
 			enemy.position += side * std::cos(enemy.age * 2.6f) * 11.0f * seconds;
 		}
@@ -374,7 +471,7 @@ void Combat::update(float seconds, const Battlefield& field) {
 	advancePhase(seconds, field);
 	spawnEnemies(seconds, field);
 	moveEnemies(seconds, field);
-	if (hero <= 0.0f || tower <= 0.0f) {
+	if (hero <= 0.0f || tower <= 0.0f || peopleLeft() == 0) {
 		stage = CombatPhase::Lost;
 	}
 }
@@ -484,6 +581,20 @@ const std::vector<EnemyType>& Combat::enemyTypes() const {
 	return types;
 }
 
+const std::vector<float>& Combat::people() const {
+	return beach;
+}
+
+int Combat::peopleLeft() const {
+	int standing = 0;
+	for (const float health : beach) {
+		if (health > 0.0f) {
+			++standing;
+		}
+	}
+	return standing;
+}
+
 int Combat::weaponIndex() const {
 	return held;
 }
@@ -501,7 +612,7 @@ int Combat::levelCount() const {
 }
 
 int Combat::remaining() const {
-	return quota + static_cast<int>(flock.size());
+	return quota + seaQuota + static_cast<int>(flock.size());
 }
 
 float Combat::heroHealth() const {

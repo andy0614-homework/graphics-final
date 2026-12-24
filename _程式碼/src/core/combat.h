@@ -38,8 +38,21 @@ struct EnemyType {
 
 // Fixed places in the enemy type list.
 // 敵人種類清單中的固定位置。
-constexpr int PUFFER_TYPE = 4;
+// Types before the boss are birds; types after it crawl out of the sea.
+// Boss 之前的種類是鳥；之後的從海裡爬上岸。
+constexpr int CROW_TYPE = 4;
 constexpr int BOSS_TYPE = 5;
+constexpr int CRAB_TYPE = 6;
+constexpr int OCTOPUS_TYPE = 7;
+
+// People on the lighthouse beach.
+// 燈塔沙灘上的遊客。
+constexpr int BEACH_PEOPLE = 6;
+constexpr float PERSON_HEALTH = 30.0f;
+
+// Where one of them lies, given the lighthouse target point.
+// 依燈塔目標點算出某位遊客的位置。
+glm::vec3 beachSpot(const glm::vec3& tower, int index);
 
 struct Enemy {
 	int id;
@@ -53,9 +66,12 @@ struct Enemy {
 	// 貼近目標後的蓄力秒數。
 	float windUp;
 	float fullHealth;
+	// Which beach person a sea creature is after; -1 for birds.
+	// 海中生物盯上的遊客；鳥類為 -1。
+	int victim;
 };
 
-enum class CombatEventKind { Shot, Hit, Kill, HeroHit, TowerHit, Reload, BossArrive };
+enum class CombatEventKind { Shot, Hit, Kill, HeroHit, TowerHit, Reload, BossArrive, PersonHit };
 
 // Something that just happened, for effects and on-screen text.
 // 剛發生的事，供特效與畫面文字使用。
@@ -117,6 +133,10 @@ public:
 	std::vector<CombatEvent> takeEvents();
 
 	const std::vector<Enemy>& enemies() const;
+	// Health of each beach person; 0 means they are gone.
+	// 每位遊客的血量；0 代表倒下。
+	const std::vector<float>& people() const;
+	int peopleLeft() const;
 	const std::vector<Weapon>& weapons() const;
 	const std::vector<EnemyType>& enemyTypes() const;
 	int weaponIndex() const;
@@ -141,6 +161,13 @@ private:
 	void spawn(const Battlefield& field, bool isTowerHunter);
 	void moveEnemies(float seconds, const Battlefield& field);
 	void spawnBoss(const Battlefield& field);
+	void spawnSeaCreature(const Battlefield& field);
+	// Crawl to a person and bite until shot.
+	// 爬向遊客，不打掉就一直咬。
+	void moveSeaCreature(Enemy& creature, float seconds, const Battlefield& field);
+	// A random person who is still standing, -1 when none.
+	// 隨機挑一位還在的遊客，沒有則為 -1。
+	int pickPerson();
 	// The boss circles the train and strikes again and again.
 	// Boss 繞著列車盤旋，反覆出手。
 	void moveBoss(Enemy& boss, float seconds, const Battlefield& field);
@@ -170,6 +197,9 @@ private:
 	std::vector<int> loaded;
 	float reloading = 0.0f;
 	bool isBossWaiting = true;
+	std::vector<float> beach;
+	int seaQuota = 0;
+	float seaWait = 0.0f;
 	float minionWait = 0.0f;
 	int lastLevel = 5;
 	int current = 1;
