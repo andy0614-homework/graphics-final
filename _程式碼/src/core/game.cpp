@@ -143,16 +143,21 @@ void Game::updateCart(int cart, float seconds) {
 void Game::updateFork(int cart, float seconds) {
 	Jumps& rails = carts[cart].rails;
 	Fork& split = carts[cart].split;
-	// Forks only lead somewhere while a circuit is broken.
-	// 只有電路故障時才出現岔路。
-	const bool isNeeded = fight.faults() > 0;
-	const ForkResult result = split.update(seconds, cartDistance(cart), currentSpeed(),
-	                                       rails.isEmpty() && isNeeded, coaster);
-	rails.hold(split.isActive() || (isNeeded && split.isBusy()));
+	const ForkResult result =
+	    split.update(seconds, cartDistance(cart), currentSpeed(), rails.isEmpty(), coaster);
+	rails.hold(split.isActive() || split.isBusy());
 	if (result == ForkResult::Ahead) {
 		fight.addRailEvent(CombatEventKind::ForkAhead, heroAt(cart), cart);
 	}
-	if (result == ForkResult::Missed && isNeeded) {
+	if (result == ForkResult::Supplied) {
+		fight.addRailEvent(CombatEventKind::Supply, heroAt(cart), cart);
+		// Guests refill when this event reaches them.
+		// 朋友端收到事件時自己補彈。
+		if (cart == ownSeat) {
+			fight.resupply();
+		}
+	}
+	if (result == ForkResult::Missed && fight.faults() > 0) {
 		fight.addRailEvent(CombatEventKind::RepairMissed, heroAt(cart), cart);
 	}
 	const bool isFaultBranch = split.side() == split.faultSide();
@@ -171,8 +176,8 @@ Response Game::pressJump(int cart) {
 }
 
 Response Game::pressRepair(int cart) {
-	const bool isNeeded = playMode == GameMode::Shooting && fight.faults() > 0;
-	if (!isNeeded || !carts[cart].split.repair(cartDistance(cart), currentSpeed())) {
+	if (playMode != GameMode::Shooting ||
+	    !carts[cart].split.repair(cartDistance(cart), currentSpeed())) {
 		return {409, Json{{"error", "nothing to repair"}}.dump()};
 	}
 	// The circuit is back only after the last tap.
@@ -187,7 +192,7 @@ Response Game::pressRepair(int cart) {
 }
 
 float Game::repairPrompt() const {
-	if (playMode != GameMode::Shooting || fight.faults() == 0) {
+	if (playMode != GameMode::Shooting) {
 		return 0.0f;
 	}
 	return carts[ownSeat].split.repairPrompt(cartDistance(ownSeat), currentSpeed());
@@ -363,7 +368,7 @@ Response Game::combatResponse() const {
 	    {"level", fight.level()},         {"phase", static_cast<int>(fight.phase())},
 	    {"health", fight.heroHealth()},   {"tower", fight.towerHealth()},
 	    {"remaining", fight.remaining()}, {"weapon", fight.weaponIndex()},
-	    {"ammo", fight.ammo()},
+	    {"ammo", fight.ammo()},           {"reserve", fight.reserveAmmo()},
 	};
 	return {200, state.dump()};
 }

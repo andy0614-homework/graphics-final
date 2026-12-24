@@ -166,7 +166,8 @@ void Audio::playEvents(const std::vector<core::CombatEvent>& events) {
 		} else if (event.kind == core::CombatEventKind::Hit ||
 		           event.kind == core::CombatEventKind::Kill) {
 			play(Sound::Hit);
-		} else if (event.kind == core::CombatEventKind::Reload) {
+		} else if (event.kind == core::CombatEventKind::Reload ||
+		           event.kind == core::CombatEventKind::Supply) {
 			play(Sound::Reload);
 		}
 	}

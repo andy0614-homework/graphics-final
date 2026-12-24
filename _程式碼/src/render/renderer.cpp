@@ -182,6 +182,8 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 	brokenBox.upload();
 	buildFuseBox(fixedBox, true);
 	fixedBox.upload();
+	buildAmmoCrate(ammoCrate);
+	ammoCrate.upload();
 
 	for (int i = 0; i < CREATURE_COUNT; ++i) {
 		buildCreature(i, bodies[i], parts[i]);
@@ -304,6 +306,12 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 		core::Frame box = loop.frameAt(loop.parameterAt(fork.boxAt()));
 		fork.shift(box, fork.boxAt(), fork.faultSide());
 		box.position += box.right * (2.0f * fork.faultSide());
+		sceneShader.set("uModel", carMatrix(box));
+		core::Frame crate = loop.frameAt(loop.parameterAt(fork.boxAt()));
+		fork.shift(crate, fork.boxAt(), -fork.faultSide());
+		crate.position -= crate.right * (2.0f * fork.faultSide());
+		sceneShader.set("uModel", carMatrix(crate));
+		ammoCrate.draw();
 		sceneShader.set("uModel", carMatrix(box));
 		if (fork.isFixed()) {
 			fixedBox.draw();

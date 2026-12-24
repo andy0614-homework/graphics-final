@@ -55,15 +55,16 @@ constexpr float BITE_REACH = 2.0f;
 // A combo ends after this long without a kill or a jump.
 // 這麼久沒有擊落或跳躍，連擊就中斷。
 constexpr float COMBO_SECONDS = 6.0f;
-constexpr int COMBO_REWARD_EVERY = 10;
 // A smaller cheer comes this often.
 // 較小的喝采間隔。
 constexpr int COMBO_CHEER_EVERY = 5;
-constexpr float COMBO_HEAL = 15.0f;
 constexpr float MISS_DAMAGE = 12.0f;
 // A repaired circuit heals the tower; while any is broken the tower decays.
 // 修好一處燈塔回血；只要還有故障燈塔就持續受損。
 constexpr float REPAIR_HEAL = 40.0f;
+// Mashing the box is also the way to get your own health back.
+// 連打電箱同時是主角回血的方法。
+constexpr float REPAIR_HERO_HEAL = 35.0f;
 constexpr float POWER_DRAIN = 0.5f;
 constexpr float SEA_SPAWN_SECONDS = 3.5f;
 constexpr float CIRCLE_SECONDS = 4.0f;
@@ -95,6 +96,7 @@ Weapon readWeapon(const Json& item, const Weapon& base) {
 	weapon.interval = item.value("interval", base.interval);
 	weapon.range = item.value("range", base.range);
 	weapon.magazine = item.value("magazine", base.magazine);
+	weapon.reserve = item.value("reserve", base.reserve);
 	weapon.reloadSeconds = item.value("reload", base.reloadSeconds);
 	return weapon;
 }
@@ -158,8 +160,8 @@ glm::vec3 beachSpot(const glm::vec3& tower, int index) {
 // 順序固定：renderer 的模型依同樣順序。
 Combat::Combat()
     : arsenal{{{"手槍", "Pistol"}, 2.0f, 0.28f, 160.0f, false, false, 12, 1.1f},
-	          {{"狙擊槍", "Sniper"}, 8.0f, 1.1f, 320.0f, false, false, 5, 2.2f},
-	          {{"步槍", "Rifle"}, 1.0f, 0.1f, 160.0f, true, false, 30, 1.8f},
+	          {{"狙擊槍", "Sniper"}, 8.0f, 1.1f, 320.0f, false, false, 5, 2.2f, 15},
+	          {{"步槍", "Rifle"}, 1.0f, 0.1f, 160.0f, true, false, 30, 1.8f, 90},
 	          {{"鐵鏟", "Shovel"}, 6.0f, 0.55f, 9.0f, false, true, 0, 0.0f}},
       types{{{"呆海鷗", "Derp gull"}, 4.0f, 7.0f, 8.0f, 1.9f, 1},
 	        {{"雨燕", "Swift"}, 2.0f, 12.0f, 5.0f, 1.4f, 2},
@@ -247,11 +249,27 @@ void Combat::refill() {
 		loaded.push_back(weapon.magazine);
 	}
 	reloading = 0.0f;
+	resupply();
+}
+
+void Combat::resupply() {
+	spare.clear();
+	for (const Weapon& weapon : arsenal) {
+		spare.push_back(weapon.reserve);
+	}
+}
+
+int Combat::reserveAmmo() const {
+	if (arsenal[held].reserve == 0) {
+		return -1;
+	}
+	return spare[held];
 }
 
 bool Combat::reload() {
 	const Weapon& weapon = arsenal[held];
-	if (reloading > 0.0f || weapon.magazine == 0 || loaded[held] >= weapon.magazine) {
+	const bool isDry = weapon.reserve > 0 && spare[held] == 0;
+	if (reloading > 0.0f || weapon.magazine == 0 || loaded[held] >= weapon.magazine || isDry) {
 		return false;
 	}
 	reloading = weapon.reloadSeconds;
@@ -265,7 +283,12 @@ void Combat::updateReload(float seconds) {
 	}
 	reloading = std::max(reloading - seconds, 0.0f);
 	if (reloading == 0.0f) {
-		loaded[held] = arsenal[held].magazine;
+		int added = arsenal[held].magazine - loaded[held];
+		if (arsenal[held].reserve > 0) {
+			added = std::min(added, spare[held]);
+			spare[held] -= added;
+		}
+		loaded[held] += added;
 	}
 }
 
@@ -888,9 +911,10 @@ bool Combat::fire(const glm::vec3& origin, const glm::vec3& direction) {
 	}
 	const Weapon& weapon = arsenal[held];
 	if (weapon.magazine > 0 && loaded[held] == 0) {
-		// An empty gun swaps to the pistol while it still has rounds.
-		// 打光時若手槍還有子彈就直接換手槍。
-		if (held != 0 && loaded[0] > 0) {
+		// An empty gun swaps to the pistol while it has rounds, or when no spares are left.
+		// 打光時若手槍有子彈、或已沒有備彈，就直接換手槍。
+		const bool isDry = weapon.reserve > 0 && spare[held] == 0;
+		if (held != 0 && (loaded[0] > 0 || isDry)) {
 			selectWeapon(0);
 			return false;
 		}
@@ -948,14 +972,7 @@ void Combat::addCombo(int amount) {
 	if (streak / COMBO_CHEER_EVERY == before / COMBO_CHEER_EVERY) {
 		return;
 	}
-	// Every ten in a row also heals the hero.
-	// 每累積十連擊另外回血。
-	float heal = 0.0f;
-	if (streak / COMBO_REWARD_EVERY > before / COMBO_REWARD_EVERY) {
-		heal = COMBO_HEAL;
-		hero = std::min(hero + heal, heroMax);
-	}
-	events.push_back({CombatEventKind::Combo, {}, {}, streak, heal, false});
+	events.push_back({CombatEventKind::Combo, {}, {}, streak, 0.0f, false});
 }
 
 int Combat::faults() const {
@@ -971,6 +988,7 @@ void Combat::addRailEvent(CombatEventKind kind, const glm::vec3& spot, int seat)
 	if (kind == CombatEventKind::Repair) {
 		broken = std::max(broken - 1, 0);
 		tower = std::min(tower + REPAIR_HEAL, towerMax);
+		hero = std::min(hero + REPAIR_HERO_HEAL, heroMax);
 		addCombo(5);
 	} else if (kind == CombatEventKind::JumpGood) {
 		addCombo(3);

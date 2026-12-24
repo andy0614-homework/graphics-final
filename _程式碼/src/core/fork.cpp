@@ -112,6 +112,11 @@ ForkResult Fork::update(float seconds, float distance, float speed, bool isClear
 	const bool isBehind = past > BOX_FROM + 1.0f && past < length * 0.5f;
 	if (!isPassed && isBehind) {
 		isPassed = true;
+		// The other branch passes an ammunition box, taken without a key.
+		// 另一條支線經過彈藥箱，不用按鍵就拿到。
+		if (chosen != fault) {
+			return ForkResult::Supplied;
+		}
 		if (!isDone) {
 			return ForkResult::Missed;
 		}

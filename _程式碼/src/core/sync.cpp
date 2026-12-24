@@ -234,7 +234,7 @@ bool Game::importSnapshot(const std::string& text) {
 			const int type = item.at(3).get<int>();
 			// Hit and kill events name an enemy type; reject unknown ones.
 			// 命中與擊落事件帶敵人種類，未知的丟掉。
-			if (kind < 0 || kind > static_cast<int>(CombatEventKind::RepairMissed) || type < 0) {
+			if (kind < 0 || kind > static_cast<int>(CombatEventKind::Supply) || type < 0) {
 				continue;
 			}
 			const bool isEnemyEvent = kind == static_cast<int>(CombatEventKind::Hit) ||
@@ -245,6 +245,9 @@ bool Game::importSnapshot(const std::string& text) {
 			const int seat = item.at(6).get<int>();
 			if (seat >= 0 && seat != ownSeat) {
 				continue;
+			}
+			if (static_cast<CombatEventKind>(kind) == CombatEventKind::Supply) {
+				fight.resupply();
 			}
 			fight.events.push_back({static_cast<CombatEventKind>(kind), toPoint(item.at(1)),
 			                        toPoint(item.at(2)), type, item.at(4).get<float>(),

@@ -366,7 +366,13 @@ void drawAmmoPanel(const core::Game& game, Language language, float scale) {
 			shown = weapon.magazine;
 		}
 	}
-	const std::string count = std::to_string(shown) + " / " + std::to_string(weapon.magazine);
+	// Rounds in the gun, then what is left to reload with; "--" never runs out.
+	// 彈匣內發數／備彈；「--」代表無限。
+	std::string spare = "--";
+	if (fight.reserveAmmo() >= 0) {
+		spare = std::to_string(fight.reserveAmmo());
+	}
+	const std::string count = std::to_string(shown) + " / " + spare;
 	const float big = ImGui::GetFontSize() * 1.5f;
 	const float wide = ImGui::GetFont()->CalcTextSizeA(big, 10000.0f, 0.0f, count.c_str()).x;
 	list->AddText(ImGui::GetFont(), big,
@@ -472,6 +478,10 @@ void CombatView::add(const std::vector<core::CombatEvent>& events) {
 		if (event.kind == core::CombatEventKind::HeroHit) {
 			hurtTime = now;
 			hurtFrom = event.from;
+			continue;
+		}
+		if (event.kind == core::CombatEventKind::Supply) {
+			supplyTime = now;
 			continue;
 		}
 		if (event.kind == core::CombatEventKind::PowerCut) {
@@ -627,6 +637,18 @@ void CombatView::drawBossBanner() {
 
 // A lightning bolt over the side that leads to the broken box.
 // 通往故障電箱那側的閃電。
+void CombatView::drawRounds(const ImVec2& spot, float size, ImU32 color) {
+	ImDrawList* list = ImGui::GetForegroundDrawList();
+	for (int i = -1; i <= 1; ++i) {
+		const float x = spot.x + i * 8.0f * size;
+		list->AddRectFilled(ImVec2(x - 2.5f * size, spot.y - 4.0f * size),
+		                    ImVec2(x + 2.5f * size, spot.y + 10.0f * size), color, 1.0f);
+		list->AddTriangleFilled(ImVec2(x - 2.5f * size, spot.y - 5.0f * size),
+		                        ImVec2(x + 2.5f * size, spot.y - 5.0f * size),
+		                        ImVec2(x, spot.y - 11.0f * size), color);
+	}
+}
+
 void CombatView::drawBolt(const ImVec2& spot, float size, ImU32 color) {
 	const ImVec2 shape[] = {{13, 2}, {3, 14}, {12, 14}, {11, 22}, {21, 10}, {12, 10}};
 	ImDrawList* list = ImGui::GetForegroundDrawList();
@@ -761,6 +783,15 @@ void CombatView::drawRails(const core::Game& game, Language language, float scal
 		drawKey(middle, "C", low, WARN_COLOR, KEY_DARK, scale);
 	}
 	drawRepair(game, middle, scale);
+	// A burst over the ammunition panel when a box is taken.
+	// 拿到彈藥箱時彈藥欄炸一圈。
+	const float since = static_cast<float>(ImGui::GetTime() - supplyTime);
+	if (since < 0.7f) {
+		const ImVec2 panel(size.x - 144.0f * scale, size.y - 72.0f * scale);
+		drawBurst(panel, since / 0.7f, 120.0f, IM_COL32(120, 210, 130, 255), scale);
+		drawRounds(ImVec2(panel.x, panel.y - 90.0f * scale), 2.4f * scale,
+		           IM_COL32(120, 210, 130, 255));
+	}
 	const float choosing = game.forkPrompt();
 	if (choosing > 0.0f && choosing < 0.55f) {
 		const core::Fork& fork = game.fork();
@@ -788,6 +819,9 @@ void CombatView::drawRails(const core::Game& game, Language language, float scal
 			drawKey(spot, key, choosing / 0.55f, ring, fill, grow);
 			if (isFault) {
 				drawBolt(ImVec2(spot.x, spot.y - 72.0f * scale), 1.7f * scale, ring);
+			} else {
+				drawRounds(ImVec2(spot.x, spot.y - 72.0f * scale), 1.7f * scale,
+				           IM_COL32(120, 210, 130, 255));
 			}
 		}
 	}

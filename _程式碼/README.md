@@ -33,9 +33,9 @@ build\Release\lighthouse_line.exe
 | C (shooting) | Duck under a low beam |
 | Q / wheel (shooting) | Previous weapon / cycle; an empty gun swaps to the pistol |
 | Multiplayer button (shooting) | Up to 4 players on one network: one hosts, friends type the shown IP (TCP 27015); each drives an own car a quarter loop apart, with an own forks and rails |
-| Space (shooting) | Jump a broken or blown-up rail; good jumps and kills build a combo that heals |
-| A / D, ← / → (shooting) | Pick a branch at a fork: the yellow sign leads to a broken fuse box |
-| E (shooting) | Tap ten times to repair the fuse box as you pass it; every level ends only when all circuits work |
+| Space (shooting) | Jump a broken or blown-up rail; good jumps and kills build a combo |
+| A / D, ← / → (shooting) | Pick a branch at a fork: yellow bolt = fuse box (health), green rounds = ammunition. Sniper and rifle spares are limited; pistol and shovel never run out |
+| E (shooting) | Tap ten times at the fuse box to get health back and repair a circuit; every level ends only when all circuits work |
 | V (shooting) | Next style, also the button at the top (press Esc for the cursor) |
 | R / N | Reload / mute. The input method is turned off for the game window |
 | Advanced panel, control points shown | Click and drag a point (Shift: height); add, remove, save, load. Story mode only |
@@ -97,9 +97,9 @@ build\Release\lighthouse_line.exe
 | C（射擊） | 低頭閃過橫樑 |
 | Q / 滾輪（射擊） | 換回上一把 / 輪流切換；打光自動換手槍 |
 | 多人按鈕（射擊） | 同一區網最多 4 人：一人開房，朋友輸入顯示的 IP（TCP 27015）；每人一台車、相隔四分之一圈，各自遇到岔路與斷軌 |
-| 空白鍵（射擊） | 跳過斷軌或被炸斷的軌道；成功跳躍與擊落累積連擊並回血 |
-| A / D、← / →（射擊） | 岔路選邊：黃色閃電牌通往故障電箱 |
-| E（射擊） | 經過電箱時連打十下修理；電路全部修好才能過關 |
+| 空白鍵（射擊） | 跳過斷軌或被炸斷的軌道；成功跳躍與擊落累積連擊 |
+| A / D、← / →（射擊） | 岔路選邊：黃色閃電＝電箱（回血），綠色子彈＝彈藥箱。狙擊與步槍備彈有限，手槍與鐵鏟無限 |
+| E（射擊） | 經過電箱時連打十下：回血並修好電路；電路全部修好才能過關 |
 | V（射擊） | 切換畫風，畫面上方也有按鈕（按 Esc 出現游標） |
 | R / N | 換彈／靜音。遊戲視窗停用輸入法，中文狀態不卡鍵 |
 | 進階面板並顯示控制點 | 點選、拖曳控制點（Shift 調高度）；新增、刪除、存檔、讀檔。限劇情模式 |

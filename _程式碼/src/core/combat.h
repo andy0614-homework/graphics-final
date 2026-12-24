@@ -25,6 +25,9 @@ struct Weapon {
 	// 彈匣容量；0 代表不用換彈。
 	int magazine;
 	float reloadSeconds;
+	// Spare rounds beyond the magazine; 0 means they never run out.
+	// 彈匣以外的備彈；0 代表無限。
+	int reserve = 0;
 };
 
 struct EnemyType {
@@ -111,7 +114,8 @@ enum class CombatEventKind {
 	ForkAhead,
 	Repair,
 	PowerCut,
-	RepairMissed
+	RepairMissed,
+	Supply
 };
 
 // Something that just happened, for effects and on-screen text.
@@ -186,6 +190,12 @@ public:
 	// 開始換彈匣；不需要時回傳 false。
 	bool reload();
 	int ammo() const;
+	// Spare rounds of the held weapon; negative when unlimited.
+	// 手上武器的備彈；無限時為負值。
+	int reserveAmmo() const;
+	// Take an ammunition box: every weapon gets its spare rounds back.
+	// 拿到彈藥箱：所有武器備彈補滿。
+	void resupply();
 	// Seconds left of the current reload, 0 when ready.
 	// 換彈剩餘秒數，可射擊時為 0。
 	float reloadLeft() const;
@@ -286,7 +296,8 @@ private:
 	CombatText win;
 	CombatText lose;
 	CombatPhase stage = CombatPhase::Rush;
-	float heroMax = 140.0f;
+	float heroMax = 100.0f;
+	std::vector<int> spare;
 	float towerMax = 320.0f;
 	float hero = 140.0f;
 	float tower = 320.0f;

@@ -150,8 +150,14 @@ void testCombat() {
 		highest = std::max(highest, fight.level());
 		// The player also gets a repair in every half minute.
 		// 玩家大約每半分鐘修好一處電路。
-		if (i % (60 * 30) == 0 && fight.faults() > 0) {
+		if (i % (60 * 30) == 0) {
 			fight.addRailEvent(core::CombatEventKind::Repair, ride.hero);
+		}
+		// Ammunition boxes come by about as often.
+		// 彈藥箱大約一樣頻繁。
+		if (i % (60 * 30) == 60 * 15) {
+			fight.resupply();
+			fight.selectWeapon(2);
 		}
 		// A player deals with the closest visible one, lighthouse attackers first once it is worn.
 		// 玩家先打看得到的最近目標，燈塔受損時攻塔的優先。
@@ -185,6 +191,19 @@ void testCombat() {
 	}
 	expect(highest == fight.levelCount() && kills > 30, "levels advance");
 	expect(bosses == fight.levelCount(), "one boss per level");
+	core::Combat sniper;
+	sniper.selectWeapon(1);
+	for (int i = 0; i < 60 * 60; ++i) {
+		sniper.update(1.0f / 60.0f, field);
+		if (sniper.weaponIndex() == 1) {
+			sniper.fire(field.hero, {0.0f, 1.0f, 0.0f});
+		}
+	}
+	expect(sniper.weaponIndex() == 0, "a dry rifle falls back to the pistol");
+	expect(sniper.reserveAmmo() < 0, "the pistol never runs out");
+	sniper.selectWeapon(1);
+	sniper.resupply();
+	expect(sniper.reserveAmmo() == 15, "an ammunition box refills the spares");
 	core::Combat gun;
 	for (int i = 0; i < 12; ++i) {
 		gun.update(0.5f, field);
@@ -366,23 +385,28 @@ void testFork() {
 	int repaired = 0;
 	int missed = 0;
 	int entered = 0;
+	int supplied = 0;
 	float distance = 0.0f;
 	for (int i = 0; i < 60 * 300; ++i) {
 		distance = std::fmod(distance + 10.0f / 60.0f, track.length());
 		const core::ForkResult result = fork.update(1.0f / 60.0f, distance, 10.0f, true, track);
-		if (result == core::ForkResult::Ahead && entered % 2 == 0) {
-			// Every other time, go to the box.
-			// 每隔一次切去電箱。
+		// Take turns: repair, go to the box but skip it, take the ammunition.
+		// 輪流：修好、到電箱不修、去拿彈藥。
+		if (result == core::ForkResult::Ahead && entered % 3 != 2) {
 			expect(fork.choose(fork.faultSide()), "switch can be thrown ahead of the fork");
 		}
 		if (result == core::ForkResult::Entered) {
 			++entered;
 			expect(!fork.choose(core::FORK_RIGHT), "switch locks at the fork");
 		}
-		repaired += fork.repair(distance, 10.0f);
+		if (entered % 3 != 2) {
+			repaired += fork.repair(distance, 10.0f);
+		}
 		missed += result == core::ForkResult::Missed;
+		supplied += result == core::ForkResult::Supplied;
 	}
 	expect(repaired > 0 && missed > 0, "the box is fixed only from its own branch");
+	expect(supplied > 0, "the other branch hands out ammunition");
 }
 
 // Host and friend on this computer: the friend sees the same fight.

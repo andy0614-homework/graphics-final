@@ -34,13 +34,17 @@ void buildBeacon(Mesh& lantern, Mesh& beams);
 void buildTrack(Mesh& mesh, const core::Track& track, float blownStart, float blownEnd,
                 const core::Fork& fork);
 
-// Sign beside one branch: yellow with a bolt where the fault is, grey otherwise.
-// 支線旁的指示牌：故障側是黃底閃電，另一側是灰色。
+// Sign beside one branch: yellow bolt for the fuse box, green rounds for ammunition.
+// 支線旁的指示牌：黃色閃電是電箱，綠色子彈是彈藥。
 void buildForkSign(Mesh& mesh, bool isFault);
 
 // The lighthouse fuse box with a red or green lamp on top.
 // 燈塔電箱，頂燈紅色代表故障、綠色代表修好。
 void buildFuseBox(Mesh& mesh, bool isFixed);
+
+// Ammunition box beside the other branch.
+// 另一條支線旁的彈藥箱。
+void buildAmmoCrate(Mesh& mesh);
 
 // A low wooden beam on two posts, centred on the rail origin.
 // 兩根柱子撐著的低木樑，以軌道原點為中心。

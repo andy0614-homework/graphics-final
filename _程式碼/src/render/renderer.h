@@ -97,6 +97,7 @@ private:
 	Mesh faultSign;
 	Mesh brokenBox;
 	Mesh fixedBox;
+	Mesh ammoCrate;
 	int shownRails = 0;
 	float waveTime = 0.0f;
 	Mesh cars[core::SEAT_COUNT];

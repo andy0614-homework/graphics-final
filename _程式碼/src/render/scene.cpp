@@ -334,14 +334,19 @@ void buildTrack(Mesh& mesh, const core::Track& track, float blownStart, float bl
 void buildForkSign(Mesh& mesh, bool isFault) {
 	const glm::vec4 white(0.96f, 0.95f, 0.9f, 0.3f);
 	const glm::vec4 dark(0.1f, 0.09f, 0.12f, 0.0f);
-	glm::vec4 panel(0.45f, 0.47f, 0.55f, 0.1f);
+	glm::vec4 panel(0.2f, 0.55f, 0.3f, 0.3f);
 	if (isFault) {
 		panel = glm::vec4(1.0f, 0.8f, 0.1f, 0.5f);
 	}
 	mesh.addBlock({0.0f, 0.7f, 0.0f}, {0.2f, 2.2f, 0.2f}, glm::vec4(0.3f, 0.2f, 0.14f, 0.0f));
 	mesh.addBlock({0.0f, 2.3f, 0.0f}, {1.8f, 1.3f, 0.15f}, panel);
 	if (!isFault) {
-		mesh.addBlock({0.0f, 2.3f, 0.0f}, {1.1f, 0.22f, 0.22f}, white);
+		// Three rounds: ammunition this way.
+		// 三發子彈：這邊補彈。
+		for (float x : {-0.45f, 0.0f, 0.45f}) {
+			mesh.addBlock({x, 2.2f, 0.0f}, {0.22f, 0.6f, 0.22f}, white);
+			mesh.addBlock({x, 2.62f, 0.0f}, {0.12f, 0.22f, 0.2f}, white);
+		}
 		return;
 	}
 	// A lightning bolt on both faces.
@@ -362,6 +367,18 @@ void buildFuseBox(Mesh& mesh, bool isFixed) {
 	mesh.addBlock({0.0f, 1.5f, 0.0f}, {1.18f, 0.3f, 1.18f}, stripe);
 	mesh.addBlock({0.0f, -0.4f, 0.0f}, {0.3f, 1.2f, 0.3f}, glm::vec4(0.2f, 0.18f, 0.2f, 0.0f));
 	mesh.addBall({0.0f, 2.45f, 0.0f}, glm::vec3(0.38f), lamp);
+}
+
+void buildAmmoCrate(Mesh& mesh) {
+	const glm::vec4 olive(0.24f, 0.38f, 0.18f, 0.1f);
+	const glm::vec4 band(0.95f, 0.9f, 0.7f, 0.3f);
+	const glm::vec4 brass(1.0f, 0.75f, 0.2f, 0.7f);
+	mesh.addBlock({0.0f, 0.7f, 0.0f}, {1.5f, 1.1f, 1.1f}, olive);
+	mesh.addBlock({0.0f, 0.95f, 0.0f}, {1.56f, 0.2f, 1.16f}, band);
+	for (float x : {-0.45f, 0.0f, 0.45f}) {
+		mesh.addBlock({x, 1.6f, 0.0f}, {0.24f, 0.7f, 0.24f}, brass);
+		mesh.addBlock({x, 2.05f, 0.0f}, {0.14f, 0.24f, 0.14f}, brass);
+	}
 }
 
 void buildBeam(Mesh& mesh) {

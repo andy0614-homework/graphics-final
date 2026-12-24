@@ -64,6 +64,8 @@ private:
 	void drawRails(const core::Game& game, Language language, float scale);
 	static void drawKey(const ImVec2& spot, const char* key, float left, ImU32 color, ImU32 fill,
 	                    float scale);
+	static void drawRounds(const ImVec2& spot, float size, ImU32 color);
+	double supplyTime = -10.0;
 	static void drawBolt(const ImVec2& spot, float size, ImU32 color);
 	static void drawBurst(const ImVec2& spot, float done, float reach, ImU32 color, float scale);
 	void drawRepair(const core::Game& game, const ImVec2& spot, float scale);

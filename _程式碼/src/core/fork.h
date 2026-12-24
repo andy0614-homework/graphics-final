@@ -11,7 +11,7 @@ namespace core {
 
 // What happened to the fork during one update.
 // 一次更新中岔路發生的事。
-enum class ForkResult { None, Ahead, Entered, Missed };
+enum class ForkResult { None, Ahead, Entered, Missed, Supplied };
 
 // Left and right as sides of the rails.
 // 軌道的左側與右側。
