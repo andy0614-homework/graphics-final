@@ -94,16 +94,17 @@ struct KeyBinding {
 // Physical keys mapped to abstract actions.
 // 實體按鍵對應到抽象動作。
 const KeyBinding KEY_MAP[] = {
-    {GLFW_KEY_SPACE, ui::Action::ToggleRun},  {GLFW_KEY_1, ui::Action::ViewRide},
-    {GLFW_KEY_2, ui::Action::ViewChase},      {GLFW_KEY_3, ui::Action::ViewFree},
-    {GLFW_KEY_4, ui::Action::ViewTop},        {GLFW_KEY_TAB, ui::Action::ToggleAdvanced},
-    {GLFW_KEY_L, ui::Action::ToggleLanguage}, {GLFW_KEY_E, ui::Action::Interact},
-    {GLFW_KEY_V, ui::Action::NextStyle},      {GLFW_KEY_ENTER, ui::Action::Interact},
-    {GLFW_KEY_M, ui::Action::NextMode},       {GLFW_KEY_ESCAPE, ui::Action::ReleaseCursor},
-    {GLFW_KEY_Q, ui::Action::LastWeapon},     {GLFW_KEY_S, ui::Action::Duck},
-    {GLFW_KEY_A, ui::Action::SwitchLeft},     {GLFW_KEY_D, ui::Action::SwitchRight},
-    {GLFW_KEY_LEFT, ui::Action::SwitchLeft},  {GLFW_KEY_RIGHT, ui::Action::SwitchRight},
-    {GLFW_KEY_R, ui::Action::Reload},         {GLFW_KEY_N, ui::Action::ToggleMute},
+    {GLFW_KEY_SPACE, ui::Action::Jump},        {GLFW_KEY_1, ui::Action::ViewRide},
+    {GLFW_KEY_2, ui::Action::ViewChase},       {GLFW_KEY_3, ui::Action::ViewFree},
+    {GLFW_KEY_4, ui::Action::ViewTop},         {GLFW_KEY_TAB, ui::Action::ToggleAdvanced},
+    {GLFW_KEY_L, ui::Action::ToggleLanguage},  {GLFW_KEY_E, ui::Action::Interact},
+    {GLFW_KEY_V, ui::Action::NextStyle},       {GLFW_KEY_ENTER, ui::Action::Interact},
+    {GLFW_KEY_M, ui::Action::NextMode},        {GLFW_KEY_ESCAPE, ui::Action::ReleaseCursor},
+    {GLFW_KEY_Q, ui::Action::LastWeapon},      {GLFW_KEY_C, ui::Action::Duck},
+    {GLFW_KEY_P, ui::Action::ToggleRun},       {GLFW_KEY_A, ui::Action::SwitchLeft},
+    {GLFW_KEY_D, ui::Action::SwitchRight},     {GLFW_KEY_LEFT, ui::Action::SwitchLeft},
+    {GLFW_KEY_RIGHT, ui::Action::SwitchRight}, {GLFW_KEY_R, ui::Action::Reload},
+    {GLFW_KEY_N, ui::Action::ToggleMute},
 };
 
 Options parseOptions(int argc, char** argv) {

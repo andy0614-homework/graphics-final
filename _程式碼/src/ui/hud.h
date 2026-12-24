@@ -24,6 +24,7 @@ enum class Action {
 	ToggleRun,
 	LastWeapon,
 	Duck,
+	Jump,
 	SwitchLeft,
 	SwitchRight,
 	ViewRide,

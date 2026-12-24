@@ -22,17 +22,18 @@ build\Release\lighthouse_line.exe
 
 | Input | Action |
 | --- | --- |
-| Space | Run or pause |
+| P | Run or pause |
+| Space | Jump a broken rail (shooting) or continue the story |
 | 1, 2, 3, 4 | Ride, chase, free and top view |
 | Drag, wheel | Rotate and zoom the free view |
 | Tab | Advanced panel |
 | L | Switch language |
 | V | Next style (default pencil): pencil, cartoon, realistic (with shadows), ASCII; or use the arc menu on the style button |
 | M | Switch mode: story / shooting. Shooting: mouse aims, left fires, right scopes (sniper), 1-4 or wheel change weapon, Esc shows the cursor |
-| S (shooting) | Duck under a low beam |
+| C (shooting) | Duck under a low beam |
 | Q / wheel (shooting) | Previous weapon / cycle; an empty gun swaps to the pistol |
 | Multiplayer button (shooting) | Up to 4 players on one network: one hosts, friends type the shown IP (TCP 27015), each rides their own car |
-| E (shooting) | Jump a broken or blown-up rail; good jumps and kills build a combo that heals |
+| Space (shooting) | Jump a broken or blown-up rail; good jumps and kills build a combo that heals |
 | A / D, ← / → (shooting) | Pick a branch at a fork: supplies heal the hero; the risky branch has a gap to jump and repairs the lighthouse |
 | V (shooting) | Next style, also the button at the top (press Esc for the cursor) |
 | R / N | Reload / mute. The input method is turned off for the game window |
@@ -82,17 +83,18 @@ build\Release\lighthouse_line.exe
 
 | 輸入 | 動作 |
 | --- | --- |
-| 空白鍵 | 出發或暫停 |
+| P | 出發或暫停 |
+| 空白鍵 | 跳過斷軌（射擊）或繼續劇情 |
 | 1、2、3、4 | 車頭、跟車、自由、俯視視角 |
 | 拖曳、滾輪 | 旋轉與縮放自由視角 |
 | Tab | 進階面板 |
 | L | 切換語言 |
 | V | 切換風格（預設鉛筆）：鉛筆、卡通、寫實（含陰影）、ASCII；也可按風格按鈕開圓弧選單 |
 | M | 切換模式：劇情／射擊。射擊：滑鼠瞄準、左鍵射擊、右鍵開鏡（狙擊）、1-4 或滾輪換武器、Esc 顯示游標 |
-| S（射擊） | 低頭閃過橫樑 |
+| C（射擊） | 低頭閃過橫樑 |
 | Q / 滾輪（射擊） | 換回上一把 / 輪流切換；打光自動換手槍 |
 | 多人按鈕（射擊） | 同一區網最多 4 人：一人開房，朋友輸入顯示的 IP（TCP 27015），各坐一節車廂 |
-| E（射擊） | 跳過斷軌或被炸斷的軌道；成功跳躍與擊落累積連擊並回血 |
+| 空白鍵（射擊） | 跳過斷軌或被炸斷的軌道；成功跳躍與擊落累積連擊並回血 |
 | A / D、← / →（射擊） | 岔路選邊：補給線主角回血；危險線要跳斷軌，修復燈塔 |
 | V（射擊） | 切換畫風，畫面上方也有按鈕（按 Esc 出現游標） |
 | R / N | 換彈／靜音。遊戲視窗停用輸入法，中文狀態不卡鍵 |

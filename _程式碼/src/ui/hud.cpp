@@ -132,10 +132,12 @@ void Hud::apply(Action action, core::Game& game, Camera& camera) {
 		const int mode = readState(game).at("mode").get<int>();
 		sendSettings(game, {{"mode", 1 - mode}});
 		camera.mode = CameraMode::Chase;
-	} else if (action == Action::Interact) {
+	} else if (action == Action::Interact || action == Action::Jump) {
+		// In the story both keys talk; in shooting only Space jumps.
+		// 劇情模式兩鍵都是互動；射擊模式只有空白鍵跳。
 		if (game.mode() == core::GameMode::Story) {
 			dialog.interact(game);
-		} else {
+		} else if (action == Action::Jump) {
 			game.handleRequest("POST", "/combat/jump", "");
 		}
 	} else if (action == Action::ToggleAdvanced) {
