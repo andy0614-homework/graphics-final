@@ -8,3 +8,12 @@ _參考資料/
 # Temporary files for third-party review.
 # 第三方內容審查用的暫存檔。
 .claude/temp/
+
+# Build output and build logs.
+# 建置產物與建置紀錄。
+_程式碼/build/
+*.log
+
+# Reference designs and videos, kept local only.
+# 參考設計與影片，只保留在本機。
+_參考設計/
