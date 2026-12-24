@@ -7,6 +7,7 @@
 #include "ui/camera.h"
 #include "ui/dialog.h"
 #include "ui/i18n.h"
+#include "ui/style_menu.h"
 
 #include <filesystem>
 
@@ -40,6 +41,10 @@ public:
 	// 執行一個動作。
 	void apply(Action action, core::Game& game, Camera& camera);
 
+	// Show the style arc menu at start (screenshots).
+	// 啟動時展開風格選單（截圖用）。
+	void openStyleMenu();
+
 	// Build the interface; true when the track must be rebuilt.
 	// 建立介面；需要重建軌道時回傳 true。
 	bool draw(core::Game& game, Camera& camera);
@@ -51,6 +56,7 @@ private:
 
 	float uiScale = 1.0f;
 	DialogBox dialog;
+	StyleMenu styleMenu;
 };
 
 }  // namespace ui

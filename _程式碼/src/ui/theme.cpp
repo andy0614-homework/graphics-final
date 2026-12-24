@@ -92,4 +92,32 @@ void drawFrame(ImDrawList* list, const ImVec2& low, const ImVec2& high, float sc
 	list->AddRect(low, high, theme().accent, theme().rounding * scale, 2.0f * scale);
 }
 
+void drawDisc(ImDrawList* list, const ImVec2& centre, float radius, bool isSelected, float scale) {
+	ImU32 fill = theme().panel;
+	if (isSelected) {
+		fill = theme().accent;
+	}
+	if (currentStyle == ASCII) {
+		// Smaller than the disc so neighbouring boxes do not touch.
+		// 比圓鈕小，避免相鄰方框碰在一起。
+		const float half = radius * 0.84f;
+		const ImVec2 low(centre.x - half, centre.y - half);
+		const ImVec2 high(centre.x + half, centre.y + half);
+		list->AddRectFilled(low, high, fill);
+		drawAsciiBorder(list, low, high);
+		return;
+	}
+	list->AddCircleFilled(centre, radius, fill);
+	if (currentStyle == PENCIL) {
+		// Two offset strokes look hand drawn.
+		// 兩道錯開的線模擬手繪。
+		list->AddCircle(ImVec2(centre.x + 1.5f * scale, centre.y - scale), radius, theme().accent,
+		                0, 1.6f * scale);
+		list->AddCircle(ImVec2(centre.x - scale, centre.y + 1.5f * scale), radius + scale,
+		                theme().accent, 0, 1.2f * scale);
+		return;
+	}
+	list->AddCircle(centre, radius, theme().accent, 0, 2.0f * scale);
+}
+
 }  // namespace ui

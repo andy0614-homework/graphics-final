@@ -25,4 +25,8 @@ const Theme& theme();
 // 帶目前風格裝飾的面板。
 void drawFrame(ImDrawList* list, const ImVec2& low, const ImVec2& high, float scale);
 
+// Round button face in the current style (a box for ASCII).
+// 目前風格的圓鈕底（ASCII 用方框）。
+void drawDisc(ImDrawList* list, const ImVec2& centre, float radius, bool isSelected, float scale);
+
 }  // namespace ui

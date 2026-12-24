@@ -75,7 +75,7 @@ private:
 	Track coaster;
 	QualityGovernor governor;
 	Story tale;
-	RenderStyle style = RenderStyle::Cartoon;
+	RenderStyle style = RenderStyle::Pencil;
 	float throttle = 0.0f;
 	float distance = 0.0f;
 	float parameter = 0.0f;

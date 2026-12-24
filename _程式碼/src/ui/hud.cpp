@@ -129,6 +129,10 @@ void Hud::apply(Action action, core::Game& game, Camera& camera) {
 	}
 }
 
+void Hud::openStyleMenu() {
+	styleMenu.openAtOnce();
+}
+
 void Hud::drawTitle() const {
 	ImDrawList* list = ImGui::GetForegroundDrawList();
 	const char* title = translate(Text::Title, language);
@@ -184,8 +188,12 @@ void Hud::drawBar(core::Game& game, Camera& camera) {
 	const int style = readState(game).at("style").get<int>();
 	ImGui::SameLine();
 	if (pillButton("style", ICON_STYLE, translate(styles[style], language), false, uiScale)) {
-		apply(Action::NextStyle, game, camera);
+		styleMenu.toggle();
 	}
+	const ImVec2 low = ImGui::GetItemRectMin();
+	const ImVec2 high = ImGui::GetItemRectMax();
+	const ImVec2 anchor((low.x + high.x) * 0.5f, (low.y + high.y) * 0.5f);
+	const bool isStyleHovered = ImGui::IsItemHovered();
 	ImGui::SameLine();
 	if (pillButton("advanced", ICON_ADVANCED, translate(Text::Advanced, language), isAdvancedOpen,
 	               uiScale)) {
@@ -196,6 +204,11 @@ void Hud::drawBar(core::Game& game, Camera& camera) {
 		apply(Action::ToggleLanguage, game, camera);
 	}
 	ImGui::End();
+
+	const int chosen = styleMenu.draw(anchor, isStyleHovered, style, language, uiScale);
+	if (chosen >= 0) {
+		sendSettings(game, {{"style", chosen}});
+	}
 }
 
 bool Hud::drawAdvanced(core::Game& game) {
@@ -257,8 +270,11 @@ bool Hud::draw(core::Game& game, Camera& camera) {
 	// 對話時以對話框取代控制列。
 	if (!dialog.draw(game, language, uiScale)) {
 		drawBar(game, camera);
-	} else if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::GetIO().WantCaptureMouse) {
-		dialog.interact(game);
+	} else {
+		styleMenu.close();
+		if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::GetIO().WantCaptureMouse) {
+			dialog.interact(game);
+		}
 	}
 	if (camera.mode == CameraMode::Free) {
 		const ImVec2 spot(24.0f * uiScale, 112.0f * uiScale);

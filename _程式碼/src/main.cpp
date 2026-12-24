@@ -3,8 +3,8 @@
 // 程式入口：視窗、輸入與主迴圈。
 // Performance check: --run seconds (prints FPS, then quits)
 // 效能檢查：--run 秒數（印出 FPS 後結束）
-// Test options: --shot file.ppm --view 0..3 --time seconds --advanced
-// 測試參數：--shot 檔名.ppm --view 0..3 --time 秒數 --advanced
+// Test options: --shot file.ppm --view 0..3 --time seconds --advanced --style-menu
+// 測試參數：--shot 檔名.ppm --view 0..3 --time 秒數 --advanced --style-menu
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 
@@ -45,8 +45,9 @@ struct Options {
 	float runSeconds = 0.0f;
 	bool isAdvanced = false;
 	bool isFinale = false;
-	int style = 0;
+	int style = -1;
 	bool isStorySkipped = false;
+	bool isStyleMenuOpen = false;
 };
 
 // Everything the GLFW callbacks need.
@@ -77,7 +78,9 @@ Options parseOptions(int argc, char** argv) {
 	Options options;
 	for (int i = 1; i < argc; ++i) {
 		const std::string name = argv[i];
-		if (name == "--skip-story") {
+		if (name == "--style-menu") {
+			options.isStyleMenuOpen = true;
+		} else if (name == "--skip-story") {
 			options.isStorySkipped = true;
 		} else if (name == "--style" && i + 1 < argc) {
 			options.style = std::atoi(argv[++i]);
@@ -327,7 +330,13 @@ int main(int argc, char** argv) {
 		app.game.handleRequest("PUT", "/settings",
 		                       "{\"autoQuality\":false,\"quality\":" + level + "}");
 	}
-	app.game.handleRequest("PUT", "/settings", "{\"style\":" + std::to_string(options.style) + "}");
+	if (options.style >= 0) {
+		const std::string style = std::to_string(options.style);
+		app.game.handleRequest("PUT", "/settings", "{\"style\":" + style + "}");
+	}
+	if (options.isStyleMenuOpen) {
+		app.hud.openStyleMenu();
+	}
 	if (options.isStorySkipped) {
 		while (app.game.story().line() != nullptr) {
 			app.game.handleRequest("POST", "/story/advance", "");

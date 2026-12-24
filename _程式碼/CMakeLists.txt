@@ -63,6 +63,7 @@ add_executable(lighthouse_line WIN32
 	src/ui/hud.cpp
 	src/ui/dialog.cpp
 	src/ui/theme.cpp
+	src/ui/style_menu.cpp
 )
 target_link_libraries(lighthouse_line PRIVATE core glad imgui_lib glfw OpenGL::GL)
 if(WIN32)
