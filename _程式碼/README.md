@@ -47,7 +47,7 @@ Light the five sea lamps along the track to wake the sleeping lighthouse.
 
 ### Shooting mode
 
-The game starts in shooting mode. Each level ends with the Gull King, who circles the train and calls helpers. Every flier is a bird: gull, swift, owl, eagle and crow (crows swerve). Crabs and octopuses crawl out of the sea and bite the six visitors on the lighthouse beach; losing all of them ends the game. Near birds call from their direction (recorded CC0 sounds, stereo, muffled when behind you; headphones help).
+The game starts in shooting mode. Each level ends with the Gull King, who circles the train and calls helpers. Every flier is a bird: gull, swift, owl, eagle and crow (crows swerve). Crabs and octopuses crawl out of the sea and bite the six visitors on the lighthouse beach; losing all of them ends the game. The only sounds are gunshots, reloading and hits.
 
 Random tracks always contain a vertical loop, a broken section the train jumps over, a climbing spiral and a double hill. In a saved track file, `gap` after a point removes the rails of the segment that follows it.
 
@@ -109,7 +109,7 @@ build\Release\lighthouse_line.exe
 
 ### 射擊模式
 
-遊戲一開始就是射擊模式。每關最後出現海鷗王，繞著列車盤旋並叫幫手。飛行敵人都是鳥：海鷗、雨燕、貓頭鷹、老鷹、烏鴉（烏鴉蛇行）。螃蟹與章魚從海裡爬上岸，咬燈塔沙灘上的六位遊客；全部倒下就失敗。靠近的鳥從所在方向鳴叫（CC0 實錄音效，立體聲，背後較悶；建議戴耳機）。
+遊戲一開始就是射擊模式。每關最後出現海鷗王，繞著列車盤旋並叫幫手。飛行敵人都是鳥：海鷗、雨燕、貓頭鷹、老鷹、烏鴉（烏鴉蛇行）。螃蟹與章魚從海裡爬上岸，咬燈塔沙灘上的六位遊客；全部倒下就失敗。音效只有槍聲、換彈與打擊聲。
 
 隨機軌道一定包含垂直迴圈、一段飛越的斷軌、爬升螺旋與連續兩個小丘。軌道存檔中，點後面加上 `gap` 代表其後的線段沒有鐵軌。
 

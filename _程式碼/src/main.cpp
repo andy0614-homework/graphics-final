@@ -343,7 +343,7 @@ void runFrame(App& app, GLFWwindow* window, float seconds, float time) {
 	app.renderer.updateEffects(seconds, app.game.mode() == core::GameMode::Shooting);
 	app.hud.combatView.add(events);
 	app.hud.audio.playEvents(events);
-	app.hud.audio.update(app.game, view, seconds);
+	app.hud.audio.update(app.game);
 	if (app.hud.draw(app.game, app.camera, view)) {
 		app.renderer.rebuildTrack(app.game);
 	}
