@@ -10,6 +10,7 @@
 #include "core/track.h"
 
 #include <string>
+#include <vector>
 
 namespace core {
 
@@ -22,6 +23,14 @@ constexpr int STYLE_COUNT = 4;
 // Story ride or seagull shooting.
 // 劇情兜風或射擊海鷗。
 enum class GameMode { Story, Shooting };
+
+// Playing alone, sharing this train, or riding a friend's.
+// 單人、開房，或加入朋友的列車。
+enum class NetRole { Alone, Host, Guest };
+
+// Distance between two cars.
+// 兩節車廂的間距。
+constexpr float CAR_SPACING = 4.1f;
 
 // Reply of one request: HTTP-like code and a JSON body.
 // 一次請求的回覆：類 HTTP 狀態碼與 JSON 內容。
@@ -97,6 +106,26 @@ public:
 	float duckPrompt() const;
 	const Jumps& jumps() const;
 
+	// Multiplayer, see core/sync.cpp.
+	// 多人連線，實作在 core/sync.cpp。
+	NetRole role() const;
+	// Own car, 0 is the head.
+	// 自己坐的車廂，0 是車頭。
+	int seat() const;
+	// How many players are on the train.
+	// 車上玩家人數。
+	int crew() const;
+	void setCrew(int count);
+	void startHosting();
+	void startGuest();
+	void leaveNetwork();
+	std::string exportSnapshot();
+	bool importSnapshot(const std::string& text);
+	bool applyGuestAction(const std::string& text);
+	// Lines a guest wants to send to the host.
+	// 朋友端要送給房主的訊息。
+	std::vector<std::string> takeGuestActions();
+
 private:
 	Response stateResponse() const;
 	Response applySettings(const std::string& body);
@@ -118,6 +147,8 @@ private:
 	// 下坡快、上坡慢，且逐漸變化。
 	void updateSpeed(float seconds);
 	void updateRails(float seconds);
+	void updateGuestTrain(float seconds);
+	void rememberEvents(const std::vector<CombatEvent>& events);
 	Response pressJump();
 
 	// Slow down near lamps and stop while people talk.
@@ -130,6 +161,11 @@ private:
 	Story tale;
 	Combat fight;
 	Jumps rails;
+	std::vector<CombatEvent> pending;
+	std::vector<std::string> outbox;
+	NetRole netRole = NetRole::Alone;
+	int ownSeat = 0;
+	int crewSize = 1;
 	GameMode playMode = GameMode::Story;
 	RenderStyle style = RenderStyle::Realistic;
 	float throttle = 0.0f;

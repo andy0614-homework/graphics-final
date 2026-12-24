@@ -10,6 +10,7 @@
 #include "ui/dialog.h"
 #include "ui/i18n.h"
 #include "ui/shooter.h"
+#include "net/lan.h"
 #include "ui/style_menu.h"
 #include "ui/track_editor.h"
 
@@ -60,6 +61,13 @@ public:
 	// Mouse-look of the shooting mode.
 	// 射擊模式的滑鼠瞄準。
 	Shooter shooter;
+	// Friends on the same network.
+	// 同區網的朋友。
+	net::Lan lan;
+	bool isLanOpen = false;
+	char hostAddress[64] = "";
+
+	void drawLan(core::Game& game);
 
 	// Damage numbers and kill messages.
 	// 傷害數字與擊殺訊息。

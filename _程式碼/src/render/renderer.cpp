@@ -23,7 +23,6 @@ constexpr float CREATURE_SIZE = 1.5f;
 constexpr float BOSS_SCALE = 2.8f;
 constexpr int SHADOW_SIZE = 2048;
 const glm::vec3 BEACON_POSITION(-4.0f, 26.3f, -34.0f);
-constexpr float CAR_SPACING = 4.1f;
 const glm::vec3 SUN_DIRECTION = glm::normalize(glm::vec3(-0.55f, 0.16f, -0.82f));
 
 // (Re)create a colour target with a depth texture.
@@ -281,9 +280,11 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 	}
 
 	for (int i = 0; i < CAR_COUNT; ++i) {
-		sceneShader.set("uModel", carMatrix(game.trainFrame(CAR_SPACING * i)));
+		sceneShader.set("uModel", carMatrix(game.trainFrame(core::CAR_SPACING * i)));
 		cars[i].draw();
-		if (i == 0 && !isHeroHidden) {
+		// One rider per player; your own is hidden in first person.
+		// 每位玩家一個乘客；第一人稱時藏起自己。
+		if (i < game.crew() && (i != game.seat() || !isHeroHidden)) {
 			hero.draw();
 		}
 	}

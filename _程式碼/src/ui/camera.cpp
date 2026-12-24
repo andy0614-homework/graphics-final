@@ -138,7 +138,8 @@ void Camera::setScoped(bool isOn) {
 // Through the hero's eyes, aimed only by the mouse.
 // 主角第一人稱，只由滑鼠控制方向。
 render::View Camera::shootingView(const core::Game& game) const {
-	const glm::vec3 eye = game.heroPosition() + game.trainFrame(0.0f).up * 0.8f;
+	const glm::vec3 eye =
+	    game.heroPosition() + game.trainFrame(core::CAR_SPACING * game.seat()).up * 0.8f;
 	const glm::vec3 aim(std::sin(aimYaw) * std::cos(aimPitch), std::sin(aimPitch),
 	                    std::cos(aimYaw) * std::cos(aimPitch));
 	float field = AIM_FIELD;

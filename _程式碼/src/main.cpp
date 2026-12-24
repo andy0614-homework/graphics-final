@@ -58,6 +58,8 @@ struct Options {
 	float fightSeconds = 0.0f;
 	int seed = -1;
 	int weapon = 0;
+	bool isHosting = false;
+	std::string joinAddress;
 	bool isScoped = false;
 	// Screenshot a reload at this fraction.
 	// 截取換彈到這個進度的畫面。
@@ -126,6 +128,10 @@ Options parseOptions(int argc, char** argv) {
 			options.isStorySkipped = true;
 		} else if (name == "--style" && i + 1 < argc) {
 			options.style = std::atoi(argv[++i]);
+		} else if (name == "--host") {
+			options.isHosting = true;
+		} else if (name == "--join" && i + 1 < argc) {
+			options.joinAddress = argv[++i];
 		} else if (name == "--finale") {
 			options.isFinale = true;
 		} else if (name == "--advanced") {
@@ -325,6 +331,9 @@ void runFrame(App& app, GLFWwindow* window, float seconds, float time) {
 		app.camera.setScoped(true);
 	}
 	app.game.update(seconds);
+	app.hud.lan.update(app.game);
+	// The track may arrive from the host.
+	// 軌道可能由房主傳來。
 	const render::View view = app.camera.view(app.game, seconds);
 	const std::vector<core::CombatEvent> events = app.game.takeCombatEvents();
 	app.renderer.addEvents(events, view);
@@ -497,6 +506,12 @@ int main(int argc, char** argv) {
 	}
 	if (options.mode == 1) {
 		app.game.handleRequest("PUT", "/settings", "{\"mode\":1}");
+	}
+	if (options.isHosting) {
+		app.hud.lan.host(app.game);
+	}
+	if (!options.joinAddress.empty()) {
+		app.hud.lan.join(app.game, options.joinAddress);
 	}
 	// Screenshots: let the fight run, shooting a new enemy now and then.
 	// 截圖用：先模擬一段戰鬥，偶爾打新出現的敵人。

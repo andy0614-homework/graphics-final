@@ -31,6 +31,7 @@ build\Release\lighthouse_line.exe
 | M | Switch mode: story / shooting. Shooting: mouse aims, left fires, right scopes (sniper), 1-4 or wheel change weapon, Esc shows the cursor |
 | S (shooting) | Duck under a low beam |
 | Q / wheel (shooting) | Previous weapon / cycle; an empty gun swaps to the pistol |
+| Multiplayer button (shooting) | Up to 4 players on one network: one hosts, friends type the shown IP (TCP 27015), each rides their own car |
 | E (shooting) | Jump a broken or blown-up rail; good jumps and kills build a combo that heals |
 | V (shooting) | Next style, also the button at the top (press Esc for the cursor) |
 | R / N | Reload / mute. The input method is turned off for the game window |
@@ -89,6 +90,7 @@ build\Release\lighthouse_line.exe
 | M | 切換模式：劇情／射擊。射擊：滑鼠瞄準、左鍵射擊、右鍵開鏡（狙擊）、1-4 或滾輪換武器、Esc 顯示游標 |
 | S（射擊） | 低頭閃過橫樑 |
 | Q / 滾輪（射擊） | 換回上一把 / 輪流切換；打光自動換手槍 |
+| 多人按鈕（射擊） | 同一區網最多 4 人：一人開房，朋友輸入顯示的 IP（TCP 27015），各坐一節車廂 |
 | E（射擊） | 跳過斷軌或被炸斷的軌道；成功跳躍與擊落累積連擊並回血 |
 | V（射擊） | 切換畫風，畫面上方也有按鈕（按 Esc 出現游標） |
 | R / N | 換彈／靜音。遊戲視窗停用輸入法，中文狀態不卡鍵 |

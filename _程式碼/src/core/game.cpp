@@ -40,7 +40,19 @@ constexpr float WILD_ACCELERATION = 10.0f;
 
 }  // namespace
 
+void Game::updateGuestTrain(float seconds) {
+	// Glide between snapshots so the ride stays smooth.
+	// 兩次快照之間自行滑行，畫面才順。
+	distance = std::fmod(distance + currentSpeed() * seconds, coaster.length());
+	parameter = coaster.parameterAt(distance);
+	fight.updateMirror(seconds);
+}
+
 void Game::update(float seconds) {
+	if (netRole == NetRole::Guest) {
+		updateGuestTrain(seconds);
+		return;
+	}
 	tale.setNearbyLamp(nearbyLamp());
 	updateThrottle(seconds);
 	if (!isRunning) {
@@ -186,7 +198,7 @@ const Combat& Game::combat() const {
 }
 
 glm::vec3 Game::heroPosition() const {
-	const Frame head = trainFrame(0.0f);
+	const Frame head = trainFrame(CAR_SPACING * ownSeat);
 	return head.position + head.up * 2.2f;
 }
 
@@ -195,7 +207,11 @@ glm::vec3 Game::towerPosition() const {
 }
 
 std::vector<CombatEvent> Game::takeCombatEvents() {
-	return fight.takeEvents();
+	const std::vector<CombatEvent> events = fight.takeEvents();
+	if (netRole == NetRole::Host) {
+		rememberEvents(events);
+	}
+	return events;
 }
 
 float Game::currentSpeed() const {
@@ -227,8 +243,15 @@ Response Game::fireWeapon(const std::string& body) {
 		const Json ray = Json::parse(body);
 		const auto origin = ray.at("origin").get<std::array<float, 3>>();
 		const auto direction = ray.at("direction").get<std::array<float, 3>>();
-		fight.fire(glm::vec3(origin[0], origin[1], origin[2]),
-		           glm::vec3(direction[0], direction[1], direction[2]));
+		const bool isFired = fight.fire(glm::vec3(origin[0], origin[1], origin[2]),
+		                                glm::vec3(direction[0], direction[1], direction[2]));
+		if (isFired && netRole == NetRole::Guest) {
+			const Json action = {{"do", "fire"},
+			                     {"weapon", fight.weaponIndex()},
+			                     {"origin", origin},
+			                     {"direction", direction}};
+			outbox.push_back(action.dump());
+		}
 	} catch (const Json::exception& error) {
 		LOG_ERROR("bad shot body '" + body + "': " + error.what());
 		return {400, Json{{"error", "bad body"}}.dump()};
@@ -399,6 +422,18 @@ Frame Game::trainFrame(float offsetBehind) const {
 
 Response Game::handleRequest(const std::string& method, const std::string& path,
                              const std::string& body) {
+	// A shared train cannot be switched or edited.
+	// 連線中不能切模式或改軌道。
+	const bool isTrackWrite = method != "GET" && path.rfind("/track", 0) == 0;
+	const bool isModeChange = path == "/settings" && body.find("\"mode\"") != std::string::npos;
+	if (netRole != NetRole::Alone && (isTrackWrite || isModeChange)) {
+		return {409, Json{{"error", "not while connected"}}.dump()};
+	}
+	if (netRole == NetRole::Guest && (path == "/combat/jump" || path == "/combat/duck")) {
+		const std::string move = path.substr(path.rfind('/') + 1);
+		outbox.push_back(Json{{"do", move}}.dump());
+		return combatResponse();
+	}
 	if (method == "GET" && path == "/state") {
 		return stateResponse();
 	}

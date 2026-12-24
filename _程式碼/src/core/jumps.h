@@ -15,6 +15,7 @@ enum class JumpResult { None, Exploded, Cleared, Missed, BeamAhead, Ducked, Bump
 
 class Jumps {
 public:
+	friend class Game;
 	// Forget everything and find the broken parts of this track.
 	// 清空狀態，找出這條軌道的斷軌。
 	void reset(const Track& track);

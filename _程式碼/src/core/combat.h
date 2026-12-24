@@ -118,6 +118,7 @@ struct Battlefield {
 
 class Combat {
 public:
+	friend class Game;
 	Combat();
 
 	// Read the "combat" block of story.json; missing values keep their defaults.
@@ -135,6 +136,9 @@ public:
 	bool fire(const glm::vec3& origin, const glm::vec3& direction);
 
 	void selectWeapon(int index);
+	// A friend's shot: no ammo or cooldown here, they track their own.
+	// 朋友的射擊：彈藥與冷卻由對方自己管。
+	void remoteShot(int weapon, const glm::vec3& origin, const glm::vec3& direction);
 
 	// Start changing the magazine; false when there is no need.
 	// 開始換彈匣；不需要時回傳 false。
@@ -183,6 +187,10 @@ private:
 	void refill();
 	void addCombo(int amount);
 	void updateReload(float seconds);
+	void resolveShot(int index, const glm::vec3& origin, const glm::vec3& ray);
+	// Guests only run their own gun; the rest comes from the host.
+	// 朋友端只跑自己的槍，其他由房主傳來。
+	void updateMirror(float seconds);
 	void advancePhase(float seconds, const Battlefield& field);
 	void spawnEnemies(float seconds, const Battlefield& field);
 	void spawn(const Battlefield& field, bool isTowerHunter);
@@ -207,6 +215,7 @@ private:
 	// 可重現的亂數，介於 [0, 1)。
 	float random();
 
+	bool isMirror = false;
 	std::vector<Weapon> arsenal;
 	std::vector<EnemyType> types;
 	std::vector<Enemy> flock;

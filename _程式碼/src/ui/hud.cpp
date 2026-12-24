@@ -251,6 +251,55 @@ void Hud::drawModeSwitch(core::Game& game, Camera& camera) {
 		if (pillButton("shoot-style", ICON_STYLE, label.c_str(), false, uiScale)) {
 			apply(Action::NextStyle, game, camera);
 		}
+		ImGui::SameLine();
+		if (pillButton("lan", ICON_SHOOT, translate(Text::Multiplayer, language), isLanOpen,
+		               uiScale)) {
+			isLanOpen = !isLanOpen;
+		}
+	}
+	ImGui::End();
+	if (isShooting && isLanOpen) {
+		drawLan(game);
+	}
+}
+
+void Hud::drawLan(core::Game& game) {
+	const ImVec2 screen = ImGui::GetIO().DisplaySize;
+	ImGui::SetNextWindowPos(ImVec2(screen.x * 0.5f, 76.0f * uiScale), ImGuiCond_Always,
+	                        ImVec2(0.5f, 0.0f));
+	ImGui::Begin("##lan", nullptr,
+	             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize);
+	const net::Status status = lan.status();
+	const bool isOff = status == net::Status::Off || status == net::Status::Failed;
+	if (status == net::Status::Failed) {
+		ImGui::TextUnformatted(translate(Text::ConnectFailed, language));
+	}
+	if (isOff) {
+		if (ImGui::Button(translate(Text::HostGame, language))) {
+			lan.host(game);
+		}
+		ImGui::SetNextItemWidth(180.0f * uiScale);
+		ImGui::InputText(translate(Text::HostAddress, language), hostAddress, sizeof(hostAddress),
+		                 ImGuiInputTextFlags_CharsDecimal);
+		ImGui::SameLine();
+		if (ImGui::Button(translate(Text::JoinGame, language))) {
+			lan.join(game, hostAddress);
+		}
+		ImGui::TextUnformatted(translate(Text::SameNetwork, language));
+	} else if (status == net::Status::Hosting) {
+		ImGui::TextUnformatted(translate(Text::YourAddress, language));
+		for (const std::string& address : lan.addresses()) {
+			ImGui::BulletText("%s", address.c_str());
+		}
+		ImGui::Text("%s %d / %d", translate(Text::Players, language), game.crew(),
+		            net::MAX_GUESTS + 1);
+	} else if (status == net::Status::Connecting) {
+		ImGui::TextUnformatted(translate(Text::Connecting, language));
+	} else {
+		ImGui::TextUnformatted(translate(Text::Connected, language));
+	}
+	if (!isOff && ImGui::Button(translate(Text::LeaveGame, language))) {
+		lan.leave(game);
 	}
 	ImGui::End();
 }

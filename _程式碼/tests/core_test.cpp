@@ -1,8 +1,11 @@
 // c++17 + glm 1.0.3
 // Checks of the curve maths: C1 joints, constant speed and the request interface.
 // 曲線數學檢查：C1 接點、等速與請求接口。
+#include "net/lan.h"
 #include "core/game.h"
 
+#include <chrono>
+#include <thread>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -316,7 +319,36 @@ void testBeam() {
 	}
 }
 
+// Host and friend on this computer: the friend sees the same fight.
+// 本機開房加入：朋友看到同一場戰鬥。
+void testLan() {
+	core::Game host;
+	core::Game guest;
+	net::Lan server;
+	net::Lan client;
+	expect(server.host(host, true), "host listens");
+	expect(client.join(guest, "127.0.0.1"), "guest connects");
+	for (int i = 0; i < 60 * 12; ++i) {
+		host.update(1.0f / 60.0f);
+		host.takeCombatEvents();
+		guest.update(1.0f / 60.0f);
+		server.update(host);
+		client.update(guest);
+		std::this_thread::sleep_for(std::chrono::microseconds(200));
+	}
+	expect(client.status() == net::Status::Joined, "guest joined");
+	expect(guest.seat() == 1 && guest.crew() == 2, "guest sits in the second car");
+	expect(!host.combat().enemies().empty(), "host has enemies");
+	const size_t seen = guest.combat().enemies().size();
+	const size_t real = host.combat().enemies().size();
+	expect(seen + 1 >= real && real + 1 >= seen, "guest sees the same enemies");
+	expect(!host.applyGuestAction("not json"), "bad input is rejected");
+	client.leave(guest);
+	expect(guest.role() == core::NetRole::Alone, "leaving returns to single player");
+}
+
 int main() {
+	testLan();
 	testBeam();
 	testJumps();
 	testTrackEditing();

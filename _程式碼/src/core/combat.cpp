@@ -521,6 +521,50 @@ void Combat::damageEnemy(size_t index, float damage, const glm::vec3& spot, bool
 	}
 }
 
+void Combat::resolveShot(int index, const glm::vec3& origin, const glm::vec3& ray) {
+	const Weapon& weapon = arsenal[index];
+	float distance = weapon.range;
+	bool isCritical = false;
+	int target = pickTarget(origin, ray, distance, isCritical);
+	if (weapon.isMelee) {
+		// A swing also catches anything close in front.
+		// 揮鏟也會打到正前方貼近的敵人。
+		for (size_t i = 0; i < flock.size(); ++i) {
+			const glm::vec3 to = flock[i].position - origin;
+			const bool isInFront = glm::dot(glm::normalize(to), ray) > MELEE_CONE;
+			if (target < 0 && isInFront && glm::length(to) < weapon.range) {
+				target = static_cast<int>(i);
+				distance = glm::length(to);
+			}
+		}
+	}
+	const glm::vec3 spot = origin + ray * distance;
+	events.push_back({CombatEventKind::Shot, spot, origin, index, 0.0f, false});
+	// Guests leave the damage to the host.
+	// 朋友端不算傷害，交給房主。
+	if (target >= 0 && !isMirror) {
+		float damage = weapon.damage;
+		if (isCritical) {
+			damage *= CRITICAL_BONUS;
+		}
+		damageEnemy(static_cast<size_t>(target), damage, spot, isCritical);
+	}
+}
+
+void Combat::remoteShot(int weapon, const glm::vec3& origin, const glm::vec3& direction) {
+	if (stage != CombatPhase::Won && stage != CombatPhase::Lost) {
+		resolveShot(weapon, origin, direction);
+	}
+}
+
+void Combat::updateMirror(float seconds) {
+	cooldown = std::max(cooldown - seconds, 0.0f);
+	updateReload(seconds);
+	for (Enemy& enemy : flock) {
+		enemy.age += seconds;
+	}
+}
+
 bool Combat::fire(const glm::vec3& origin, const glm::vec3& direction) {
 	const bool isOver = stage == CombatPhase::Won || stage == CombatPhase::Lost;
 	if (cooldown > 0.0f || reloading > 0.0f || isOver || glm::length(direction) < 0.001f) {
@@ -538,31 +582,7 @@ bool Combat::fire(const glm::vec3& origin, const glm::vec3& direction) {
 		return false;
 	}
 	cooldown = weapon.interval;
-	const glm::vec3 ray = glm::normalize(direction);
-	float distance = weapon.range;
-	bool isCritical = false;
-	int target = pickTarget(origin, ray, distance, isCritical);
-	if (weapon.isMelee) {
-		// A swing also catches anything close in front.
-		// 揮鏟也會打到正前方貼近的敵人。
-		for (size_t i = 0; i < flock.size(); ++i) {
-			const glm::vec3 to = flock[i].position - origin;
-			const bool isInFront = glm::dot(glm::normalize(to), ray) > MELEE_CONE;
-			if (target < 0 && isInFront && glm::length(to) < weapon.range) {
-				target = static_cast<int>(i);
-				distance = glm::length(to);
-			}
-		}
-	}
-	const glm::vec3 spot = origin + ray * distance;
-	events.push_back({CombatEventKind::Shot, spot, origin, held, 0.0f, false});
-	if (target >= 0) {
-		float damage = weapon.damage;
-		if (isCritical) {
-			damage *= CRITICAL_BONUS;
-		}
-		damageEnemy(static_cast<size_t>(target), damage, spot, isCritical);
-	}
+	resolveShot(held, origin, glm::normalize(direction));
 	// The last round starts the reload by itself.
 	// 打完最後一發自動換彈。
 	if (weapon.magazine > 0 && --loaded[held] == 0) {

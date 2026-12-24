@@ -40,9 +40,18 @@ add_library(core STATIC
 	src/core/story.cpp
 	src/core/combat.cpp
 	src/core/jumps.cpp
+	src/core/sync.cpp
 )
 target_include_directories(core PUBLIC src)
 target_link_libraries(core PUBLIC glm::glm nlohmann_json::nlohmann_json)
+
+# LAN multiplayer, on top of the public core interface.
+# 區網多人連線，只用 core 的公開接口。
+add_library(net STATIC src/net/lan.cpp)
+target_link_libraries(net PUBLIC core)
+if(WIN32)
+	target_link_libraries(net PUBLIC ws2_32)
+endif()
 
 add_library(glad STATIC third_party/glad/src/gl.c)
 target_include_directories(glad PUBLIC third_party/glad/include)
@@ -84,7 +93,7 @@ add_executable(lighthouse_line WIN32
 	src/ui/track_editor.cpp
 	src/ui/file_dialog.cpp
 )
-target_link_libraries(lighthouse_line PRIVATE core glad imgui_lib miniaudio_lib glfw OpenGL::GL)
+target_link_libraries(lighthouse_line PRIVATE net core glad imgui_lib miniaudio_lib glfw OpenGL::GL)
 if(WIN32)
 	target_link_libraries(lighthouse_line PRIVATE winmm imm32 comdlg32)
 endif()
@@ -109,7 +118,7 @@ add_dependencies(copy_assets lighthouse_line)
 # core 函式庫的測試。
 enable_testing()
 add_executable(core_test tests/core_test.cpp)
-target_link_libraries(core_test PRIVATE core)
+target_link_libraries(core_test PRIVATE core net)
 target_compile_definitions(core_test PRIVATE
 	STORY_FILE="${CMAKE_SOURCE_DIR}/assets/story/story.json")
 add_test(NAME core_test COMMAND core_test)
