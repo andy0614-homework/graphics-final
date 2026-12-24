@@ -87,11 +87,15 @@ enum class Text {
 	JumpMiss,
 	RailBlown,
 	Combo,
-	ForkSupply,
-	ForkRepair,
+	ForkSafe,
+	ForkFault,
+	ForkFaultGap,
 	ForkAhead,
-	Supplied,
+	RepairPrompt,
+	RepairMissed,
 	Repaired,
+	PowerCut,
+	FaultsLeft,
 	Count
 };
 

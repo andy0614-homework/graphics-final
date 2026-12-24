@@ -148,6 +148,11 @@ void testCombat() {
 		ride.hero = next;
 		fight.update(1.0f / 60.0f, ride);
 		highest = std::max(highest, fight.level());
+		// The player also gets a repair in every half minute.
+		// 玩家大約每半分鐘修好一處電路。
+		if (i % (60 * 30) == 0 && fight.faults() > 0) {
+			fight.addRailEvent(core::CombatEventKind::Repair, ride.hero);
+		}
 		// A player deals with the closest visible one, lighthouse attackers first.
 		// 玩家先打看得到的最近目標，攻塔的優先。
 		float best = 1000.0f;
@@ -352,37 +357,33 @@ void testLighthouse() {
 	       "shots clear the roof");
 }
 
-// Forks appear, can be switched, and pay for the branch taken.
-// 岔路會出現、可扳道，走完依支線給獎勵。
+// Forks appear, can be switched, and the box can be fixed on the faulty branch.
+// 岔路會出現、可扳道，切到故障線能修好電箱。
 void testFork() {
 	core::Track track;
 	track.randomize(7);
 	core::Fork fork;
 	fork.reset(track);
-	int supplied = 0;
 	int repaired = 0;
+	int missed = 0;
 	int entered = 0;
 	float distance = 0.0f;
 	for (int i = 0; i < 60 * 300; ++i) {
 		distance = std::fmod(distance + 10.0f / 60.0f, track.length());
 		const core::ForkResult result = fork.update(1.0f / 60.0f, distance, 10.0f, true, track);
-		if (result == core::ForkResult::Ahead) {
-			// Take the risky side every other time.
-			// 每隔一次走危險側。
-			int side = fork.riskSide();
-			if (entered % 2 == 0) {
-				side = -side;
-			}
-			expect(fork.choose(side), "switch can be thrown ahead of the fork");
+		if (result == core::ForkResult::Ahead && entered % 2 == 0) {
+			// Every other time, go to the box.
+			// 每隔一次切去電箱。
+			expect(fork.choose(fork.faultSide()), "switch can be thrown ahead of the fork");
 		}
 		if (result == core::ForkResult::Entered) {
 			++entered;
 			expect(!fork.choose(core::FORK_RIGHT), "switch locks at the fork");
 		}
-		supplied += result == core::ForkResult::Supplied;
-		repaired += result == core::ForkResult::Repaired;
+		repaired += fork.repair(distance, 10.0f);
+		missed += result == core::ForkResult::Missed;
 	}
-	expect(supplied > 0 && repaired > 0, "both branches pay out");
+	expect(repaired > 0 && missed > 0, "the box is fixed only from its own branch");
 }
 
 // Host and friend on this computer: the friend sees the same fight.

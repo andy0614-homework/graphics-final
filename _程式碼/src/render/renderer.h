@@ -93,8 +93,10 @@ private:
 	Mesh scenery;
 	Mesh rails;
 	Mesh lowBeam;
-	Mesh supplySign;
-	Mesh repairSign;
+	Mesh plainSign;
+	Mesh faultSign;
+	Mesh brokenBox;
+	Mesh fixedBox;
 	int railsRevision = 0;
 	float waveTime = 0.0f;
 	Mesh cars[core::SEAT_COUNT];

@@ -10,13 +10,18 @@ namespace core {
 namespace {
 
 constexpr float FIRST_SECONDS = 7.0f;
-constexpr float NEXT_SECONDS = 22.0f;
+constexpr float NEXT_SECONDS = 10.0f;
 // The branches move apart and back over this distance.
 // 支線分開與併回的距離。
 constexpr float RAMP = 16.0f;
 constexpr float SPREAD = 3.0f;
 constexpr float GAP_FROM = 20.0f;
 constexpr float GAP_LENGTH = 8.0f;
+// The box stands past the gap, and can be fixed this long before reaching it.
+// 電箱在斷軌之後；到達前這段時間內可以修。
+constexpr float BOX_FROM = 36.0f;
+constexpr float REPAIR_SECONDS = 1.4f;
+constexpr float REPAIR_SHORTEST = 10.0f;
 // The sign appears this many seconds ahead.
 // 指示牌提前出現的秒數。
 constexpr float WARNING_SECONDS = 5.0f;
@@ -34,8 +39,8 @@ void Fork::reset(const Track& track) {
 	previous = 0.0f;
 	chosen = FORK_LEFT;
 	isLocked = false;
-	isPaid = false;
-	isFailed = false;
+	isPassed = false;
+	isDone = false;
 	++changes;
 }
 
@@ -75,16 +80,18 @@ ForkResult Fork::update(float seconds, float distance, float speed, bool isClear
 			return ForkResult::None;
 		}
 		begin = place;
-		risk = FORK_LEFT;
+		fault = FORK_LEFT;
 		if (random() % 1000 < 500) {
-			risk = FORK_RIGHT;
+			fault = FORK_RIGHT;
 		}
-		// Doing nothing takes the safe branch; the risk is a choice.
-		// 不扳道就走安全線，冒險要自己選。
-		chosen = -risk;
+		// Doing nothing takes the empty branch; going to the box is a choice.
+		// 不扳道會走空的那條，要修電箱得自己切過去。
+		chosen = -fault;
+		isGapped = random() % 1000 < 500;
 		isLocked = false;
-		isPaid = false;
-		isFailed = false;
+		isPassed = false;
+		isDone = false;
+
 		++changes;
 		return ForkResult::Ahead;
 	}
@@ -99,17 +106,14 @@ ForkResult Fork::update(float seconds, float distance, float speed, bool isClear
 		return ForkResult::None;
 	}
 	const float past = ahead(begin, distance);
-	if (!isPaid && past >= LENGTH && past < length * 0.5f) {
-		isPaid = true;
-		if (isFailed) {
-			return ForkResult::None;
+	const bool isBehind = past > BOX_FROM + 1.0f && past < length * 0.5f;
+	if (!isPassed && isBehind) {
+		isPassed = true;
+		if (!isDone) {
+			return ForkResult::Missed;
 		}
-		if (chosen == risk) {
-			return ForkResult::Repaired;
-		}
-		return ForkResult::Supplied;
 	}
-	if (isPaid && past > LENGTH + TAIL) {
+	if (isPassed && past > LENGTH + TAIL && past < length * 0.5f) {
 		begin = -1.0f;
 		wait = NEXT_SECONDS;
 		++changes;
@@ -125,10 +129,37 @@ bool Fork::choose(int wanted) {
 	return true;
 }
 
-void Fork::fail() {
-	if (isLocked && chosen == risk) {
-		isFailed = true;
+float Fork::repairPrompt(float distance, float speed) const {
+	if (begin < 0.0f || !isLocked || isPassed || isDone || chosen != fault) {
+		return 0.0f;
 	}
+	const float window = std::max(speed * REPAIR_SECONDS, REPAIR_SHORTEST);
+	const float left = ahead(distance, boxAt());
+	if (left > window) {
+		return 0.0f;
+	}
+	return std::max(left / window, 0.02f);
+}
+
+bool Fork::repair(float distance, float speed) {
+	if (repairPrompt(distance, speed) <= 0.0f) {
+		return false;
+	}
+	isDone = true;
+	++changes;
+	return true;
+}
+
+bool Fork::isFixed() const {
+	return isDone;
+}
+
+bool Fork::hasGap() const {
+	return isGapped;
+}
+
+float Fork::boxAt() const {
+	return std::fmod(begin + BOX_FROM, length);
 }
 
 bool Fork::isBusy() const {
@@ -151,8 +182,8 @@ int Fork::side() const {
 	return chosen;
 }
 
-int Fork::riskSide() const {
-	return risk;
+int Fork::faultSide() const {
+	return fault;
 }
 
 float Fork::start() const {

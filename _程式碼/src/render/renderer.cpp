@@ -174,10 +174,15 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 	hero.upload();
 	buildBeam(lowBeam);
 	lowBeam.upload();
-	buildForkSign(supplySign, false);
-	supplySign.upload();
-	buildForkSign(repairSign, true);
-	repairSign.upload();
+	buildForkSign(plainSign, false);
+	plainSign.upload();
+	buildForkSign(faultSign, true);
+	faultSign.upload();
+	buildFuseBox(brokenBox, false);
+	brokenBox.upload();
+	buildFuseBox(fixedBox, true);
+	fixedBox.upload();
+
 	for (int i = 0; i < CREATURE_COUNT; ++i) {
 		buildCreature(i, bodies[i], parts[i]);
 		bodies[i].upload();
@@ -292,11 +297,20 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 			core::Frame spot = frame;
 			spot.position += spot.right * (3.6f * side);
 			sceneShader.set("uModel", carMatrix(spot));
-			if (side == fork.riskSide()) {
-				repairSign.draw();
+			if (side == fork.faultSide()) {
+				faultSign.draw();
 				continue;
 			}
-			supplySign.draw();
+			plainSign.draw();
+		}
+		core::Frame box = loop.frameAt(loop.parameterAt(fork.boxAt()));
+		fork.shift(box, fork.boxAt(), fork.faultSide());
+		box.position += box.right * (2.0f * fork.faultSide());
+		sceneShader.set("uModel", carMatrix(box));
+		if (fork.isFixed()) {
+			fixedBox.draw();
+		} else {
+			brokenBox.draw();
 		}
 	}
 
@@ -326,8 +340,10 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 			continue;
 		}
 		dimLamp.draw();
-	}
-	if (game.story().isComplete()) {
+	}  // In shooting the lighthouse shines again once every circuit is fixed.
+	// 射擊模式中，電路全修好燈塔才重新發光。
+	const bool isPowered = game.mode() == core::GameMode::Shooting && game.combat().faults() == 0;
+	if (game.story().isComplete() || isPowered) {
 		sceneShader.set("uModel", glm::translate(glm::mat4(1.0f), BEACON_POSITION));
 		lantern.draw();
 	}

@@ -109,6 +109,7 @@ public:
 	const Jumps& jumps() const;
 	const Fork& fork() const;
 	float forkPrompt() const;
+	float repairPrompt() const;
 
 	// Multiplayer, see core/sync.cpp.
 	// 多人連線，實作在 core/sync.cpp。
@@ -154,6 +155,7 @@ private:
 	void updateGuestTrain(float seconds);
 	void rememberEvents(const std::vector<CombatEvent>& events);
 	Response pressJump();
+	Response pressRepair();
 	Response throwSwitch(int side);
 	void updateFork(float seconds);
 	void resetRails();

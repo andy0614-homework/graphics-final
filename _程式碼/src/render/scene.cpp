@@ -285,8 +285,8 @@ void buildBranch(Mesh& mesh, const core::Track& track, const core::Fork& fork, i
 		const float near = fork.start() + spacing * i;
 		const float far = near + spacing;
 		const float middle = spacing * (i + 0.5f) + fork.start();
-		const bool isMissing = branch == fork.riskSide() && middle - fork.start() >= 20.0f &&
-		                       middle - fork.start() < 28.0f;
+		const bool isMissing = fork.hasGap() && branch == fork.faultSide() &&
+		                       middle - fork.start() >= 20.0f && middle - fork.start() < 28.0f;
 		core::Frame from = track.frameAt(track.parameterAt(near));
 		core::Frame to = track.frameAt(track.parameterAt(far));
 		fork.shift(from, near, branch);
@@ -331,22 +331,37 @@ void buildTrack(Mesh& mesh, const core::Track& track, float blownStart, float bl
 	}
 }
 
-void buildForkSign(Mesh& mesh, bool isRisky) {
+void buildForkSign(Mesh& mesh, bool isFault) {
 	const glm::vec4 white(0.96f, 0.95f, 0.9f, 0.3f);
-	glm::vec4 panel(0.16f, 0.66f, 0.32f, 0.3f);
-	if (isRisky) {
-		panel = glm::vec4(0.94f, 0.45f, 0.1f, 0.3f);
+	const glm::vec4 dark(0.1f, 0.09f, 0.12f, 0.0f);
+	glm::vec4 panel(0.45f, 0.47f, 0.55f, 0.1f);
+	if (isFault) {
+		panel = glm::vec4(1.0f, 0.8f, 0.1f, 0.5f);
 	}
 	mesh.addBlock({0.0f, 0.7f, 0.0f}, {0.2f, 2.2f, 0.2f}, glm::vec4(0.3f, 0.2f, 0.14f, 0.0f));
 	mesh.addBlock({0.0f, 2.3f, 0.0f}, {1.8f, 1.3f, 0.15f}, panel);
-	if (isRisky) {
-		for (float y : {2.05f, 2.55f}) {
-			mesh.addBlock({0.0f, y, 0.0f}, {1.3f, 0.22f, 0.22f}, white);
-		}
+	if (!isFault) {
+		mesh.addBlock({0.0f, 2.3f, 0.0f}, {1.1f, 0.22f, 0.22f}, white);
 		return;
 	}
-	mesh.addBlock({0.0f, 2.3f, 0.0f}, {1.0f, 0.3f, 0.22f}, white);
-	mesh.addBlock({0.0f, 2.3f, 0.0f}, {0.3f, 1.0f, 0.22f}, white);
+	// A lightning bolt on both faces.
+	// 兩面都看得到的閃電。
+	mesh.addBeam({0.25f, 2.85f, 0.0f}, {-0.25f, 2.3f, 0.0f}, 0.22f, dark);
+	mesh.addBeam({-0.25f, 2.3f, 0.0f}, {0.25f, 2.3f, 0.0f}, 0.22f, dark);
+	mesh.addBeam({0.25f, 2.3f, 0.0f}, {-0.25f, 1.75f, 0.0f}, 0.22f, dark);
+}
+
+void buildFuseBox(Mesh& mesh, bool isFixed) {
+	const glm::vec4 steel(0.55f, 0.58f, 0.66f, 0.1f);
+	const glm::vec4 stripe(1.0f, 0.8f, 0.1f, 0.4f);
+	glm::vec4 lamp(1.0f, 0.15f, 0.12f, 0.9f);
+	if (isFixed) {
+		lamp = glm::vec4(0.2f, 1.0f, 0.4f, 0.9f);
+	}
+	mesh.addBlock({0.0f, 1.1f, 0.0f}, {1.1f, 2.0f, 1.1f}, steel);
+	mesh.addBlock({0.0f, 1.5f, 0.0f}, {1.18f, 0.3f, 1.18f}, stripe);
+	mesh.addBlock({0.0f, -0.4f, 0.0f}, {0.3f, 1.2f, 0.3f}, glm::vec4(0.2f, 0.18f, 0.2f, 0.0f));
+	mesh.addBall({0.0f, 2.45f, 0.0f}, glm::vec3(0.38f), lamp);
 }
 
 void buildBeam(Mesh& mesh) {

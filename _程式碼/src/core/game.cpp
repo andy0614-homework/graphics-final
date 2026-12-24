@@ -99,7 +99,6 @@ void Game::updateRails(float seconds) {
 	} else if (result == JumpResult::Bumped) {
 		fight.addRailEvent(CombatEventKind::JumpMiss, heroPosition());
 	} else if (result == JumpResult::Missed) {
-		split.fail();
 		fight.addRailEvent(CombatEventKind::JumpMiss, heroPosition());
 	}
 }
@@ -112,19 +111,34 @@ Response Game::pressJump() {
 	return combatResponse();
 }
 
-void Game::updateFork(float seconds) {
+void Game::updateFork(float seconds) {  // Forks only lead somewhere while a circuit is broken.
+	// 只有電路故障時才出現岔路。
+	const bool isNeeded = fight.faults() > 0;
 	const ForkResult result =
-	    split.update(seconds, distance, currentSpeed(), rails.isEmpty(), coaster);
-	rails.hold(split.isBusy());
+	    split.update(seconds, distance, currentSpeed(), rails.isEmpty() && isNeeded, coaster);
+	rails.hold(split.isActive() || (isNeeded && split.isBusy()));
 	if (result == ForkResult::Ahead) {
 		fight.addRailEvent(CombatEventKind::ForkAhead, heroPosition());
-	} else if (result == ForkResult::Entered && split.side() == split.riskSide()) {
-		rails.breakAt(split.gapStart(), split.gapEnd());
-	} else if (result == ForkResult::Supplied) {
-		fight.addRailEvent(CombatEventKind::Supply, heroPosition());
-	} else if (result == ForkResult::Repaired) {
-		fight.addRailEvent(CombatEventKind::Repair, heroPosition());
 	}
+	const bool isFaultBranch = split.side() == split.faultSide();
+	if (result == ForkResult::Entered && isFaultBranch && split.hasGap()) {
+		rails.breakAt(split.gapStart(), split.gapEnd());
+	}
+}
+
+Response Game::pressRepair() {
+	if (playMode != GameMode::Shooting || !split.repair(distance, currentSpeed())) {
+		return {409, Json{{"error", "nothing to repair"}}.dump()};
+	}
+	fight.addRailEvent(CombatEventKind::Repair, heroPosition());
+	return combatResponse();
+}
+
+float Game::repairPrompt() const {
+	if (playMode != GameMode::Shooting) {
+		return 0.0f;
+	}
+	return split.repairPrompt(distance, currentSpeed());
 }
 
 void Game::resetRails() {
@@ -473,8 +487,9 @@ Response Game::handleRequest(const std::string& method, const std::string& path,
 	if (netRole != NetRole::Alone && (isTrackWrite || isModeChange)) {
 		return {409, Json{{"error", "not while connected"}}.dump()};
 	}
-	if (netRole == NetRole::Guest && (path == "/combat/jump" || path == "/combat/duck" ||
-	                                  path == "/combat/left" || path == "/combat/right")) {
+	if (netRole == NetRole::Guest &&
+	    (path == "/combat/jump" || path == "/combat/duck" || path == "/combat/left" ||
+	     path == "/combat/right" || path == "/combat/repair")) {
 		const std::string move = path.substr(path.rfind('/') + 1);
 		outbox.push_back(Json{{"do", move}}.dump());
 		return combatResponse();
@@ -515,6 +530,9 @@ Response Game::handleRequest(const std::string& method, const std::string& path,
 	if (method == "POST" && path == "/combat/duck") {
 		rails.duck();
 		return combatResponse();
+	}
+	if (method == "POST" && path == "/combat/repair") {
+		return pressRepair();
 	}
 	if (method == "POST" && path == "/combat/left") {
 		return throwSwitch(FORK_LEFT);

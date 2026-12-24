@@ -1,6 +1,6 @@
 // c++17 + glm 1.0.3
-// A fork in the rails: the players pick the left or the right branch.
-// 軌道岔路：玩家選左線或右線。
+// A fork in the rails: one branch passes a broken fuse box that powers the lighthouse.
+// 軌道岔路：其中一條支線通往故障的燈塔電箱。
 #pragma once
 
 #include "core/track.h"
@@ -11,7 +11,7 @@ namespace core {
 
 // What happened to the fork during one update.
 // 一次更新中岔路發生的事。
-enum class ForkResult { None, Ahead, Entered, Supplied, Repaired };
+enum class ForkResult { None, Ahead, Entered, Missed };
 
 // Left and right as sides of the rails.
 // 軌道的左側與右側。
@@ -32,9 +32,19 @@ public:
 	// Throw the switch; true while it can still be changed.
 	// 扳道；還來得及改時回傳 true。
 	bool choose(int wanted);
-	// The jump was missed, so this branch pays nothing.
-	// 沒跳過斷軌，這條路沒有獎勵。
-	void fail();
+	// Fix the box while passing it; true when the timing was right.
+	// 經過電箱時修理；時機正確回傳 true。
+	bool repair(float distance, float speed);
+	// Time left to repair, 1 down to 0; 0 when the box is out of reach.
+	// 剩餘修理時間 1 到 0；電箱不在範圍內時為 0。
+	float repairPrompt(float distance, float speed) const;
+	bool isFixed() const;
+	// Whether the faulty branch also has a gap to jump.
+	// 故障支線是否還有斷軌要跳。
+	bool hasGap() const;
+	// Where the fuse box stands along the loop.
+	// 電箱在環線上的位置。
+	float boxAt() const;
 
 	// True while a fork is due or on the rails.
 	// 岔路即將出現或正在軌道上。
@@ -44,9 +54,9 @@ public:
 	// 剩餘選擇時間 1 到 0；已鎖定或沒有岔路時為 0。
 	float prompt(float distance, float speed) const;
 	int side() const;
-	// The side with the broken rail and the tower repair.
-	// 有斷軌、可修燈塔的那一側。
-	int riskSide() const;
+	// The side with the broken fuse box.
+	// 故障電箱所在的那一側。
+	int faultSide() const;
 	float start() const;
 	float gapStart() const;
 	float gapEnd() const;
@@ -74,10 +84,11 @@ private:
 	float wait = 12.0f;
 	float previous = 0.0f;
 	int chosen = FORK_LEFT;
-	int risk = FORK_RIGHT;
+	int fault = FORK_RIGHT;
 	bool isLocked = false;
-	bool isPaid = false;
-	bool isFailed = false;
+	bool isPassed = false;
+	bool isDone = false;
+	bool isGapped = false;
 	int changes = 0;
 };
 

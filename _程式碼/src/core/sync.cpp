@@ -92,6 +92,10 @@ bool Game::applyGuestAction(const std::string& text) {
 			rails.duck();
 			return true;
 		}
+		if (name == "repair") {
+			pressRepair();
+			return true;
+		}
 		if (name == "left" || name == "right") {
 			int side = FORK_LEFT;
 			if (name == "right") {
@@ -150,11 +154,12 @@ std::string Game::exportSnapshot() {
 	    {"train", {distance, velocity, throttle, isRunning, crewSize}},
 	    {"fight",
 		 {static_cast<int>(fight.stage), fight.hero, fight.tower, fight.current, fight.quota,
-		  fight.seaQuota, fight.isBossWaiting, fight.streak}},
+		  fight.seaQuota, fight.isBossWaiting, fight.streak, fight.broken}},
 	    {"beach", fight.beach},
 	    {"enemies", enemies},
 	    {"events", events},
-	    {"fork", {split.begin, split.risk, split.chosen, split.isLocked}},
+	    {"fork",
+		 {split.begin, split.fault, split.chosen, split.isLocked, split.isGapped, split.isDone}},
 	    {"rails",
 		 {rails.blown.start, rails.blown.end, rails.jump.start, rails.jump.end, rails.beam,
 		  rails.ducking, rails.isArmed}},
@@ -194,6 +199,7 @@ bool Game::importSnapshot(const std::string& text) {
 		fight.seaQuota = values.at(5).get<int>();
 		fight.isBossWaiting = values.at(6).get<bool>();
 		fight.streak = values.at(7).get<int>();
+		fight.broken = values.at(8).get<int>();
 		const auto beach = state.at("beach").get<std::vector<float>>();
 		if (beach.size() == fight.beach.size()) {
 			fight.beach = beach;
@@ -217,7 +223,7 @@ bool Game::importSnapshot(const std::string& text) {
 			const int type = item.at(3).get<int>();
 			// Hit and kill events name an enemy type; reject unknown ones.
 			// 命中與擊落事件帶敵人種類，未知的丟掉。
-			if (kind < 0 || kind > static_cast<int>(CombatEventKind::Repair) || type < 0) {
+			if (kind < 0 || kind > static_cast<int>(CombatEventKind::PowerCut) || type < 0) {
 				continue;
 			}
 			const bool isEnemyEvent = kind == static_cast<int>(CombatEventKind::Hit) ||
@@ -236,9 +242,11 @@ bool Game::importSnapshot(const std::string& text) {
 			++split.changes;
 		}
 		split.begin = forkStart;
-		split.risk = fork.at(1).get<int>();
+		split.fault = fork.at(1).get<int>();
 		split.chosen = fork.at(2).get<int>();
 		split.isLocked = fork.at(3).get<bool>();
+		split.isGapped = fork.at(4).get<bool>();
+		split.isDone = fork.at(5).get<bool>();
 
 		const Json& rail = state.at("rails");
 		const float blownStart = rail.at(0).get<float>();

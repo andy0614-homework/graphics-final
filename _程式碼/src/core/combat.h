@@ -109,8 +109,8 @@ enum class CombatEventKind {
 	Beam,
 	Ducked,
 	ForkAhead,
-	Supply,
-	Repair
+	Repair,
+	PowerCut
 };
 
 // Something that just happened, for effects and on-screen text.
@@ -191,6 +191,9 @@ public:
 	// Kills and good jumps in a row.
 	// 連續擊落與成功跳躍次數。
 	int combo() const;
+	// Broken circuits still to repair on this level.
+	// 本關還沒修好的電路數。
+	int faults() const;
 	const std::vector<Weapon>& weapons() const;
 	const std::vector<EnemyType>& enemyTypes() const;
 	int weaponIndex() const;
@@ -270,6 +273,7 @@ private:
 	int previousHeld = 0;
 	bool isBossWaiting = true;
 	int streak = 0;
+	int broken = 0;
 	float streakTime = 0.0f;
 	std::vector<float> beach;
 	int seaQuota = 0;

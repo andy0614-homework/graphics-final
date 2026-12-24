@@ -58,10 +58,10 @@ constexpr float COMBO_SECONDS = 6.0f;
 constexpr int COMBO_REWARD_EVERY = 10;
 constexpr float COMBO_HEAL = 15.0f;
 constexpr float MISS_DAMAGE = 12.0f;
-// Rewards at the end of a fork.
-// 岔路終點的獎勵。
-constexpr float SUPPLY_HEAL = 20.0f;
-constexpr float REPAIR_HEAL = 25.0f;
+// A repaired circuit heals the tower; while any is broken the tower decays.
+// 修好一處燈塔回血；只要還有故障燈塔就持續受損。
+constexpr float REPAIR_HEAL = 40.0f;
+constexpr float POWER_DRAIN = 0.5f;
 constexpr float SEA_SPAWN_SECONDS = 3.5f;
 
 bool isSeaType(int type) {
@@ -211,6 +211,10 @@ void Combat::startLevel(int number) {
 	spawnWait = 2.0f;
 	quota = 0;
 	isBossWaiting = true;
+	// The storm knocks out more circuits on later levels.
+	// 關卡越後面，壞掉的電路越多。
+	broken = 1 + number / 2;
+	events.push_back({CombatEventKind::PowerCut, {}, {}, 0, 0.0f, false});
 	// Everyone is back on the beach at the start of a level.
 	// 每關開始時遊客都回到沙灘。
 	beach.assign(BEACH_PEOPLE, PERSON_HEALTH);
@@ -549,7 +553,7 @@ void Combat::advancePhase(float seconds, const Battlefield& field) {
 		}
 		return;
 	}
-	const bool isAllSpawned = quota == 0 && seaQuota == 0 && !isBossWaiting;
+	const bool isAllSpawned = quota == 0 && seaQuota == 0 && !isBossWaiting && broken == 0;
 	if (stage == CombatPhase::Defend && isAllSpawned && flock.empty()) {
 		stage = CombatPhase::Cleared;
 		phaseTime = 0.0f;
@@ -654,6 +658,9 @@ void Combat::update(float seconds, const Battlefield& field) {
 		return;
 	}
 	advancePhase(seconds, field);
+	if (broken > 0 && stage == CombatPhase::Defend) {
+		tower = std::max(tower - POWER_DRAIN * seconds, 0.0f);
+	}
 	spawnEnemies(seconds, field);
 	moveEnemies(seconds, field);
 	if (hero <= 0.0f || tower <= 0.0f || peopleLeft() == 0) {
@@ -817,16 +824,20 @@ void Combat::addCombo(int amount) {
 	}
 }
 
+int Combat::faults() const {
+	return broken;
+}
+
 int Combat::combo() const {
 	return streak;
 }
 
 void Combat::addRailEvent(CombatEventKind kind, const glm::vec3& spot) {
 	events.push_back({kind, spot, spot, 0, 0.0f, false});
-	if (kind == CombatEventKind::Supply) {
-		hero = std::min(hero + SUPPLY_HEAL, heroMax);
-	} else if (kind == CombatEventKind::Repair) {
+	if (kind == CombatEventKind::Repair) {
+		broken = std::max(broken - 1, 0);
 		tower = std::min(tower + REPAIR_HEAL, towerMax);
+		addCombo(5);
 	} else if (kind == CombatEventKind::JumpGood) {
 		addCombo(3);
 	} else if (kind == CombatEventKind::Ducked) {

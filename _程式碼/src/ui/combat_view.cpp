@@ -269,6 +269,13 @@ void drawStatus(const core::Game& game, Language language, float scale) {
 	ImDrawList* list = ImGui::GetForegroundDrawList();
 	list->AddText(ImVec2(24.0f * scale, 60.0f * scale), theme().ink, level.c_str());
 	list->AddText(ImVec2(24.0f * scale, 84.0f * scale), theme().ink, second.c_str());
+	if (fight.faults() > 0) {
+		const ImVec2 screen = ImGui::GetIO().DisplaySize;
+		const std::string power = std::string(translate(Text::FaultsLeft, language)) + " x" +
+		                          std::to_string(fight.faults());
+		drawLabel(ImVec2(screen.x * 0.5f, 158.0f * scale), ImGui::GetFontSize() * 1.2f, WARN_COLOR,
+		          power);
+	}
 	if (fight.phase() == core::CombatPhase::Cleared) {
 		const ImVec2 size = ImGui::GetIO().DisplaySize;
 		drawLabel(ImVec2(size.x * 0.5f, size.y * 0.3f), ImGui::GetFontSize() * 2.4f, WHITE_TEXT,
@@ -483,13 +490,13 @@ void CombatView::add(const std::vector<core::CombatEvent>& events) {
 			railTime = now;
 			continue;
 		}
-		if (event.kind == core::CombatEventKind::Supply) {
-			railText = Text::Supplied;
+		if (event.kind == core::CombatEventKind::Repair) {
+			railText = Text::Repaired;
 			railTime = now;
 			continue;
 		}
-		if (event.kind == core::CombatEventKind::Repair) {
-			railText = Text::Repaired;
+		if (event.kind == core::CombatEventKind::PowerCut) {
+			railText = Text::PowerCut;
 			railTime = now;
 			continue;
 		}
@@ -656,9 +663,12 @@ void CombatView::drawRails(const core::Game& game, Language language, float scal
 		// 兩個選項各在一側，選中的放大並上色。
 		const core::Fork& fork = game.fork();
 		for (int side : {core::FORK_LEFT, core::FORK_RIGHT}) {
-			Text text = Text::ForkSupply;
-			if (side == fork.riskSide()) {
-				text = Text::ForkRepair;
+			Text text = Text::ForkSafe;
+			if (side == fork.faultSide()) {
+				text = Text::ForkFault;
+				if (fork.hasGap()) {
+					text = Text::ForkFaultGap;
+				}
 			}
 			std::string label = std::string("A  ") + translate(text, language);
 			if (side == core::FORK_RIGHT) {
@@ -675,6 +685,14 @@ void CombatView::drawRails(const core::Game& game, Language language, float scal
 		}
 		drawHealthBar(ImVec2(size.x * 0.5f, size.y * 0.66f + 40.0f * scale), 200.0f * scale,
 		              choosing, WARN_COLOR, scale);
+	}
+	const float fixing = game.repairPrompt();
+	if (fixing > 0.0f) {
+		const ImVec2 spot(size.x * 0.5f, size.y * 0.62f);
+		drawLabel(spot, ImGui::GetFontSize() * 2.4f, WARN_COLOR,
+		          translate(Text::RepairPrompt, language));
+		drawHealthBar(ImVec2(spot.x, spot.y + 34.0f * scale), 260.0f * scale, fixing, WARN_COLOR,
+		              scale);
 	}
 	if (ImGui::GetTime() - railTime < 1.6) {
 		drawLabel(ImVec2(size.x * 0.5f, size.y * 0.37f), ImGui::GetFontSize() * 1.8f, WARN_COLOR,

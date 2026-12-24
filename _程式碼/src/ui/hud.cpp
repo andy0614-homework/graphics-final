@@ -133,12 +133,14 @@ void Hud::apply(Action action, core::Game& game, Camera& camera) {
 		sendSettings(game, {{"mode", 1 - mode}});
 		camera.mode = CameraMode::Chase;
 	} else if (action == Action::Interact || action == Action::Jump) {
-		// In the story both keys talk; in shooting only Space jumps.
-		// 劇情模式兩鍵都是互動；射擊模式只有空白鍵跳。
+		// In the story both keys talk; in shooting Space jumps and E repairs.
+		// 劇情模式兩鍵都是互動；射擊模式空白鍵跳、E 修理。
 		if (game.mode() == core::GameMode::Story) {
 			dialog.interact(game);
 		} else if (action == Action::Jump) {
 			game.handleRequest("POST", "/combat/jump", "");
+		} else {
+			game.handleRequest("POST", "/combat/repair", "");
 		}
 	} else if (action == Action::ToggleAdvanced) {
 		isAdvancedOpen = !isAdvancedOpen;
