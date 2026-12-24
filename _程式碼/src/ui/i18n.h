@@ -47,6 +47,8 @@ enum class Text {
 	Streak,
 	ClickToAim,
 	NewTrack,
+	Reloading,
+	Mute,
 	Restart,
 	TrainSpeed,
 	AutoSpeed,

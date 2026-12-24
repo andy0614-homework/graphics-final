@@ -149,10 +149,7 @@ vec3 pencilStyle() {
 	vec3 color = texture(uImage, uv).rgb + texture(uBloom, uv).rgb * 0.3;
 	float tone = clamp(luminance(color), 0.0, 1.0);
 
-	// Paper with a faint square grid. 帶淡格線的紙。
 	vec3 paper = vec3(0.955, 0.945, 0.915) - noise(pixel * 0.7) * 0.05;
-	vec2 grid = abs(fract(pixel / 26.0) - 0.5) * 26.0;
-	paper = mix(paper, vec3(0.66, 0.74, 0.86), (1.0 - smoothstep(11.8, 13.0, max(grid.x, grid.y))) * 0.35);
 
 	// Light coloured-pencil wash. 淡彩色鉛筆底色。
 	vec3 hue = mix(vec3(tone), color, 1.5);

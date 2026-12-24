@@ -83,6 +83,14 @@ void Hud::apply(Action action, core::Game& game, Camera& camera) {
 		game.handleRequest("POST", "/combat/weapon", Json{{"index", slot}}.dump());
 		return;
 	}
+	if (action == Action::Reload) {
+		game.handleRequest("POST", "/combat/reload", "");
+		return;
+	}
+	if (action == Action::ToggleMute) {
+		audio.toggleMute();
+		return;
+	}
 	if (action == Action::ReleaseCursor) {
 		shooter.toggleRelease();
 		return;
@@ -273,6 +281,10 @@ bool Hud::drawAdvanced(core::Game& game) {
 	            state.at("gpuMs").get<float>());
 	if (ImGui::Button(translate(Text::Finale, language))) {
 		game.handleRequest("POST", "/story/finale", "");
+	}
+	bool isMuted = audio.isMuted();
+	if (ImGui::Checkbox(translate(Text::Mute, language), &isMuted)) {
+		audio.toggleMute();
 	}
 	if (ImGui::Button(translate(Text::NewTrack, language))) {
 		const unsigned int seed = static_cast<unsigned int>(ImGui::GetTime() * 1000.0) + 1;

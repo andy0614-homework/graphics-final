@@ -28,9 +28,9 @@
     "heroHealth": 100,
     "towerHealth": 200,
     "weapons": [
-      { "zh": "手槍", "en": "Pistol", "damage": 2, "interval": 0.28, "range": 160 },
-      { "zh": "狙擊槍", "en": "Sniper", "damage": 8, "interval": 1.1, "range": 320 },
-      { "zh": "步槍", "en": "Rifle", "damage": 1, "interval": 0.1, "range": 160 },
+      { "zh": "手槍", "en": "Pistol", "damage": 2, "interval": 0.28, "range": 160, "magazine": 12, "reload": 1.1 },
+      { "zh": "狙擊槍", "en": "Sniper", "damage": 8, "interval": 1.1, "range": 320, "magazine": 5, "reload": 2.2 },
+      { "zh": "步槍", "en": "Rifle", "damage": 1, "interval": 0.1, "range": 160, "magazine": 30, "reload": 1.8 },
       { "zh": "鐵鏟", "en": "Shovel", "damage": 6, "interval": 0.55, "range": 6 }
     ],
     "enemies": [

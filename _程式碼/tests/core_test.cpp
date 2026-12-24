@@ -132,6 +132,15 @@ void testCombat() {
 	}
 	expect(fight.phase() == core::CombatPhase::Won, "aimed shots win every level");
 	expect(highest == fight.levelCount() && kills > 30, "levels advance");
+	core::Combat gun;
+	for (int i = 0; i < 12; ++i) {
+		gun.update(0.5f, field);
+		gun.fire(field.hero, {0.0f, -1.0f, 0.0f});
+	}
+	expect(gun.ammo() == 0 && gun.reloadLeft() > 0.0f, "empty magazine reloads");
+	expect(!gun.fire(field.hero, {0.0f, -1.0f, 0.0f}), "no shot while reloading");
+	gun.update(2.0f, field);
+	expect(gun.ammo() == 12, "reload refills");
 	fight.selectWeapon(-1);
 	expect(fight.weaponIndex() == 3, "weapon index wraps");
 	expect(!fight.configure("{broken"), "broken combat block is rejected");

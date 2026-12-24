@@ -31,6 +31,11 @@ extern "C" __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 // 1 ms timer resolution so the frame limiter does not oversleep.
 // 計時器精度設為 1 ms，避免限幀睡過頭。
 extern "C" __declspec(dllimport) unsigned int __stdcall timeBeginPeriod(unsigned int);
+// A Chinese input method would swallow letter keys such as E and R.
+// 中文輸入法會吃掉 E、R 等字母鍵。
+extern "C" __declspec(dllimport) void* __stdcall ImmAssociateContext(void*, void*);
+extern "C" __declspec(dllimport) void* __stdcall ImmGetContext(void*);
+extern "C" void* glfwGetWin32Window(GLFWwindow* window);
 extern "C" __declspec(dllimport) unsigned long __stdcall GetModuleFileNameW(void*, wchar_t*,
                                                                             unsigned long);
 #endif
@@ -86,6 +91,7 @@ const KeyBinding KEY_MAP[] = {
     {GLFW_KEY_L, ui::Action::ToggleLanguage}, {GLFW_KEY_E, ui::Action::Interact},
     {GLFW_KEY_V, ui::Action::NextStyle},      {GLFW_KEY_ENTER, ui::Action::Interact},
     {GLFW_KEY_M, ui::Action::NextMode},       {GLFW_KEY_ESCAPE, ui::Action::ReleaseCursor},
+    {GLFW_KEY_R, ui::Action::Reload},         {GLFW_KEY_N, ui::Action::ToggleMute},
 };
 
 Options parseOptions(int argc, char** argv) {
@@ -184,6 +190,14 @@ GLFWwindow* createWindow() {
 		return nullptr;
 	}
 	glfwMakeContextCurrent(window);
+#ifdef _WIN32
+	// The game has no text fields, so the window needs no input method.
+	// 遊戲沒有文字欄位，視窗不需要輸入法。
+	ImmAssociateContext(glfwGetWin32Window(window), nullptr);
+	if (ImmGetContext(glfwGetWin32Window(window)) == nullptr) {
+		LOG_INFO("input method detached");
+	}
+#endif
 	// The limiter paces the loop; the compositor prevents tearing in a window.
 	// 由限幀器控制節奏；視窗模式下由合成器避免畫面撕裂。
 	glfwSwapInterval(0);
@@ -277,6 +291,7 @@ void runFrame(App& app, GLFWwindow* window, float seconds, float time) {
 	app.renderer.addEvents(events, view);
 	app.renderer.updateEffects(seconds, app.game.mode() == core::GameMode::Shooting);
 	app.hud.combatView.add(events);
+	app.hud.audio.playEvents(events);
 	if (app.hud.draw(app.game, app.camera, view)) {
 		app.renderer.rebuildTrack(app.game);
 	}
@@ -399,6 +414,7 @@ int main(int argc, char** argv) {
 	const std::string storyText((std::istreambuf_iterator<char>(storyFile)),
 	                            std::istreambuf_iterator<char>());
 	app.game.loadStory(storyText);
+	app.hud.audio.init(assets);
 	app.game.update(options.time);
 	app.hud.isAdvancedOpen = options.isAdvanced;
 	app.isAutomated = !options.shotPath.empty() || options.runSeconds > 0.0f;

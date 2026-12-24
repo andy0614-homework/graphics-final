@@ -39,6 +39,8 @@ Weapon readWeapon(const Json& item, const Weapon& base) {
 	weapon.damage = item.value("damage", base.damage);
 	weapon.interval = item.value("interval", base.interval);
 	weapon.range = item.value("range", base.range);
+	weapon.magazine = item.value("magazine", base.magazine);
+	weapon.reloadSeconds = item.value("reload", base.reloadSeconds);
 	return weapon;
 }
 
@@ -57,16 +59,17 @@ EnemyType readEnemy(const Json& item, const EnemyType& base) {
 // Order matters: the models in the renderer follow the same order.
 // 順序固定：renderer 的模型依同樣順序。
 Combat::Combat()
-    : arsenal{{{"手槍", "Pistol"}, 2.0f, 0.28f, 160.0f, false, false},
-              {{"狙擊槍", "Sniper"}, 8.0f, 1.1f, 320.0f, false, false},
-              {{"步槍", "Rifle"}, 1.0f, 0.1f, 160.0f, true, false},
-              {{"鐵鏟", "Shovel"}, 6.0f, 0.55f, 6.0f, false, true}},
+    : arsenal{{{"手槍", "Pistol"}, 2.0f, 0.28f, 160.0f, false, false, 12, 1.1f},
+              {{"狙擊槍", "Sniper"}, 8.0f, 1.1f, 320.0f, false, false, 5, 2.2f},
+              {{"步槍", "Rifle"}, 1.0f, 0.1f, 160.0f, true, false, 30, 1.8f},
+              {{"鐵鏟", "Shovel"}, 6.0f, 0.55f, 6.0f, false, true, 0, 0.0f}},
       types{{{"呆海鷗", "Derp gull"}, 4.0f, 7.0f, 8.0f, 1.9f, 1},
             {{"飛魚", "Flying fish"}, 2.0f, 12.0f, 5.0f, 1.4f, 2},
             {{"水母氣球", "Jelly balloon"}, 10.0f, 4.0f, 15.0f, 2.6f, 3},
             {{"怪飛碟", "Odd saucer"}, 20.0f, 5.0f, 22.0f, 3.2f, 4}},
       win{"燈塔保住了，列車平安！", "The lighthouse stands. The train is safe!"},
       lose{"守不住了……", "We could not hold them..."} {
+	refill();
 }
 
 void Combat::readConfig(const std::string& storyText) {
@@ -116,6 +119,43 @@ void Combat::startLevel(int number) {
 	phaseTime = 0.0f;
 	spawnWait = 2.0f;
 	quota = 0;
+	refill();
+}
+
+void Combat::refill() {
+	loaded.clear();
+	for (const Weapon& weapon : arsenal) {
+		loaded.push_back(weapon.magazine);
+	}
+	reloading = 0.0f;
+}
+
+bool Combat::reload() {
+	const Weapon& weapon = arsenal[held];
+	if (reloading > 0.0f || weapon.magazine == 0 || loaded[held] >= weapon.magazine) {
+		return false;
+	}
+	reloading = weapon.reloadSeconds;
+	events.push_back({CombatEventKind::Reload, {}, {}, held, 0.0f, false});
+	return true;
+}
+
+void Combat::updateReload(float seconds) {
+	if (reloading <= 0.0f) {
+		return;
+	}
+	reloading = std::max(reloading - seconds, 0.0f);
+	if (reloading == 0.0f) {
+		loaded[held] = arsenal[held].magazine;
+	}
+}
+
+int Combat::ammo() const {
+	return loaded[held];
+}
+
+float Combat::reloadLeft() const {
+	return reloading;
 }
 
 float Combat::random() {
@@ -146,8 +186,8 @@ void Combat::spawn(const Battlefield& field, bool isTowerHunter) {
 		center = field.tower;
 	}
 	const int type = pickType();
-	flock.push_back(
-	    {nextId, type, center + around, types[type].health, random() * 3.0f, false, isTowerHunter});
+	flock.push_back({nextId, type, center + around, types[type].health, random() * 3.0f, false,
+	                 isTowerHunter, 0.0f});
 	++nextId;
 }
 
@@ -216,6 +256,11 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 		}
 		const glm::vec3 toGoal = goal - enemy.position;
 		if (glm::length(toGoal) < reach) {
+			enemy.windUp += seconds;
+			if (enemy.windUp < ATTACK_WINDUP) {
+				alive.push_back(enemy);
+				continue;
+			}
 			CombatEventKind kind = CombatEventKind::HeroHit;
 			if (enemy.isTowerHunter) {
 				kind = CombatEventKind::TowerHit;
@@ -236,6 +281,7 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 
 void Combat::update(float seconds, const Battlefield& field) {
 	cooldown = std::max(cooldown - seconds, 0.0f);
+	updateReload(seconds);
 	if (stage == CombatPhase::Won || stage == CombatPhase::Lost) {
 		return;
 	}
@@ -281,10 +327,14 @@ void Combat::damageEnemy(size_t index, float damage, const glm::vec3& spot, bool
 
 bool Combat::fire(const glm::vec3& origin, const glm::vec3& direction) {
 	const bool isOver = stage == CombatPhase::Won || stage == CombatPhase::Lost;
-	if (cooldown > 0.0f || isOver || glm::length(direction) < 0.001f) {
+	if (cooldown > 0.0f || reloading > 0.0f || isOver || glm::length(direction) < 0.001f) {
 		return false;
 	}
 	const Weapon& weapon = arsenal[held];
+	if (weapon.magazine > 0 && loaded[held] == 0) {
+		reload();
+		return false;
+	}
 	cooldown = weapon.interval;
 	const glm::vec3 ray = glm::normalize(direction);
 	float distance = weapon.range;
@@ -311,12 +361,23 @@ bool Combat::fire(const glm::vec3& origin, const glm::vec3& direction) {
 		}
 		damageEnemy(static_cast<size_t>(target), damage, spot, isCritical);
 	}
+	// The last round starts the reload by itself.
+	// 打完最後一發自動換彈。
+	if (weapon.magazine > 0 && --loaded[held] == 0) {
+		reload();
+	}
 	return true;
 }
 
 void Combat::selectWeapon(int index) {
 	const int count = static_cast<int>(arsenal.size());
-	held = (index % count + count) % count;
+	const int wanted = (index % count + count) % count;
+	// Switching weapons cancels a reload.
+	// 換武器會取消換彈。
+	if (wanted != held) {
+		reloading = 0.0f;
+	}
+	held = wanted;
 }
 
 std::vector<CombatEvent> Combat::takeEvents() {

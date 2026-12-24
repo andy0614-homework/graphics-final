@@ -4,6 +4,7 @@
 #pragma once
 
 #include "core/game.h"
+#include "ui/audio.h"
 #include "ui/camera.h"
 #include "ui/combat_view.h"
 #include "ui/dialog.h"
@@ -28,7 +29,9 @@ enum class Action {
 	Interact,
 	NextStyle,
 	NextMode,
-	ReleaseCursor
+	ReleaseCursor,
+	Reload,
+	ToggleMute
 };
 
 class Hud {
@@ -44,6 +47,8 @@ public:
 	// Carry out one action.
 	// 執行一個動作。
 	void apply(Action action, core::Game& game, Camera& camera);
+
+	Audio audio;
 
 	// Mouse-look of the shooting mode.
 	// 射擊模式的滑鼠瞄準。

@@ -19,6 +19,11 @@ constexpr double NUMBER_SECONDS = 0.8;
 constexpr double KILL_SECONDS = 2.5;
 constexpr double STREAK_SECONDS = 2.0;
 constexpr size_t MAX_KILL_LINES = 4;
+constexpr int BAR_SEGMENTS = 10;
+// Darker than the thin bars so the white text stays readable.
+// 比細血條深，白字才看得清楚。
+constexpr ImU32 DEEP_GREEN = IM_COL32(34, 140, 70, 255);
+constexpr ImU32 WARN_COLOR = IM_COL32(255, 205, 60, 255);
 constexpr int SCOPE_SEGMENTS = 96;
 
 // Green is friendly, red is enemy.
@@ -55,6 +60,32 @@ void drawHealthBar(const ImVec2& center, float width, float ratio, ImU32 color, 
 	list->AddRectFilled(low, ImVec2(low.x + width * ratio, high.y), color, 6.0f * scale);
 }
 
+struct BarValue {
+	const char* name;
+	float value;
+	float full;
+};
+
+// A thick segmented blood bar with its name and number inside.
+// 分格的粗血條，名稱與數字寫在條上。
+void drawNumberBar(const ImVec2& center, float width, const BarValue& bar, float scale) {
+	ImDrawList* list = ImGui::GetForegroundDrawList();
+	const float half = 13.0f * scale;
+	const ImVec2 low(center.x - width * 0.5f, center.y - half);
+	const ImVec2 high(center.x + width * 0.5f, center.y + half);
+	list->AddRectFilled(ImVec2(low.x - 3.0f, low.y - 3.0f), ImVec2(high.x + 3.0f, high.y + 3.0f),
+	                    SHADOW, 6.0f * scale);
+	list->AddRectFilled(low, ImVec2(low.x + width * bar.value / bar.full, high.y), DEEP_GREEN,
+	                    4.0f * scale);
+	for (int i = 1; i < BAR_SEGMENTS; ++i) {
+		const float x = low.x + width * i / BAR_SEGMENTS;
+		list->AddLine(ImVec2(x, low.y), ImVec2(x, high.y), SHADOW, 2.0f);
+	}
+	drawLabel(center, ImGui::GetFontSize(), WHITE_TEXT,
+	          std::string(bar.name) + "  " + std::to_string(static_cast<int>(bar.value)) + " / " +
+	              std::to_string(static_cast<int>(bar.full)));
+}
+
 // Enemy bars appear after the first hit; off-screen enemies get an edge arrow.
 // 敵人被打中後才出現血條；畫面外的敵人在邊緣顯示箭頭。
 void drawEnemyMarks(const core::Game& game, const render::View& view, float scale) {
@@ -71,6 +102,15 @@ void drawEnemyMarks(const core::Game& game, const render::View& view, float scal
 		const bool isOnScreen = projectToScreen(view, above, spot) && spot.x > 0.0f &&
 		                        spot.x < size.x && spot.y > 0.0f && spot.y < size.y;
 		if (isOnScreen) {
+			// A shrinking bar warns that a blow is coming.
+			// 縮短的黃條預告敵人即將出手。
+			if (enemy.windUp > 0.0f) {
+				const float left = 1.0f - enemy.windUp / core::ATTACK_WINDUP;
+				drawLabel(ImVec2(spot.x, spot.y - 34.0f * scale), ImGui::GetFontSize() * 2.0f,
+				          WARN_COLOR, "!");
+				drawHealthBar(ImVec2(spot.x, spot.y - 14.0f * scale), 66.0f * scale, left,
+				              WARN_COLOR, scale);
+			}
 			if (enemy.isHurt) {
 				drawHealthBar(spot, 66.0f * scale, enemy.health / type.health, ENEMY_COLOR, scale);
 			}
@@ -91,7 +131,8 @@ void drawEnemyMarks(const core::Game& game, const render::View& view, float scal
 
 // Hero and lighthouse health, both friendly.
 // 主角與燈塔血量，都是友方。
-void drawFriendBars(const core::Game& game, Language language, float scale) {
+void drawFriendBars(const core::Game& game, const render::View& view, Language language,
+                    float scale) {
 	const core::Combat& fight = game.combat();
 	const ImVec2 size = ImGui::GetIO().DisplaySize;
 	const float fontSize = ImGui::GetFontSize();
@@ -100,11 +141,16 @@ void drawFriendBars(const core::Game& game, Language language, float scale) {
 	          translate(Text::Lighthouse, language));
 	drawHealthBar(tower, 420.0f * scale, fight.towerHealth() / fight.towerMaxHealth(), FRIEND_COLOR,
 	              scale);
-	const ImVec2 hero(170.0f * scale, size.y - 46.0f * scale);
-	drawLabel(ImVec2(hero.x, hero.y - 20.0f * scale), fontSize, WHITE_TEXT,
-	          std::string(translate(Text::Health, language)) + " " +
-	              std::to_string(static_cast<int>(fight.heroHealth())));
-	drawHealthBar(hero, 280.0f * scale, fight.heroHealth() / fight.heroMaxHealth(), FRIEND_COLOR,
+	ImVec2 onTower;
+	if (projectToScreen(view, game.towerPosition() + glm::vec3(0.0f, 9.0f, 0.0f), onTower)) {
+		drawNumberBar(
+		    onTower, 190.0f * scale,
+		    {translate(Text::Lighthouse, language), fight.towerHealth(), fight.towerMaxHealth()},
+		    scale);
+	}
+	const ImVec2 hero(190.0f * scale, size.y - 46.0f * scale);
+	drawNumberBar(hero, 320.0f * scale,
+	              {translate(Text::Health, language), fight.heroHealth(), fight.heroMaxHealth()},
 	              scale);
 }
 
@@ -166,6 +212,23 @@ void drawSlots(const core::Game& game, Language language, float scale) {
 		              ink, label.c_str());
 		left += width + gap;
 	}
+}
+
+// Rounds left beside the crosshair.
+// 準星旁顯示剩餘彈數。
+void drawAmmo(const core::Game& game, Language language, float scale) {
+	const core::Combat& fight = game.combat();
+	const int magazine = fight.weapons()[fight.weaponIndex()].magazine;
+	if (magazine == 0) {
+		return;
+	}
+	std::string text = std::to_string(fight.ammo()) + " / " + std::to_string(magazine);
+	if (fight.reloadLeft() > 0.0f) {
+		text = translate(Text::Reloading, language);
+	}
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	drawLabel(ImVec2(size.x * 0.5f + 70.0f * scale, size.y * 0.5f + 40.0f * scale),
+	          ImGui::GetFontSize() * 1.3f, WHITE_TEXT, text);
 }
 
 void drawCrosshair(float scale) {
@@ -335,10 +398,11 @@ void CombatView::draw(core::Game& game, const render::View& view, Language langu
 		drawScope(scale);
 	}
 	drawFlash(scale);
+	drawAmmo(game, language, scale);
 	drawEnemyMarks(game, view, scale);
 	drawNumbers(view, scale);
 	drawKills(game, language, scale);
-	drawFriendBars(game, language, scale);
+	drawFriendBars(game, view, language, scale);
 	drawStatus(game, language, scale);
 	const core::CombatPhase phase = game.combat().phase();
 	if (phase == core::CombatPhase::Won || phase == core::CombatPhase::Lost) {

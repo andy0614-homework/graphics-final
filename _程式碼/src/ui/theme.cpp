@@ -50,17 +50,9 @@ void drawAsciiBorder(ImDrawList* list, const ImVec2& low, const ImVec2& high) {
 	}
 }
 
-// Graph paper with two shaky pencil outlines.
-// 方格紙加兩道手抖鉛筆框。
+// Two shaky pencil outlines.
+// 兩道手抖鉛筆框。
 void drawPaper(ImDrawList* list, const ImVec2& low, const ImVec2& high, float scale) {
-	const ImU32 grid = IM_COL32(150, 170, 215, 80);
-	const float step = 18.0f * scale;
-	for (float x = low.x + step; x < high.x; x += step) {
-		list->AddLine(ImVec2(x, low.y), ImVec2(x, high.y), grid);
-	}
-	for (float y = low.y + step; y < high.y; y += step) {
-		list->AddLine(ImVec2(low.x, y), ImVec2(high.x, y), grid);
-	}
 	for (int pass = 0; pass < 2; ++pass) {
 		const float shake = 2.5f * scale * std::sin(static_cast<float>(pass) * 2.4f + 1.0f);
 		const ImVec2 corners[4] = {

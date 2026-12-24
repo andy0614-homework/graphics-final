@@ -18,6 +18,15 @@ FetchContent_Declare(glm GIT_REPOSITORY https://github.com/g-truc/glm.git GIT_TA
 FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG v1.93.1 GIT_SHALLOW ON)
 FetchContent_Declare(json GIT_REPOSITORY https://github.com/nlohmann/json.git GIT_TAG v3.12.0 GIT_SHALLOW ON)
 FetchContent_MakeAvailable(glfw glm imgui json)
+# Only the header is used, so its own build script is skipped.
+# 只用標頭檔，略過它自己的建置腳本。
+FetchContent_Declare(miniaudio GIT_REPOSITORY https://github.com/mackron/miniaudio.git GIT_TAG 0.11.26 GIT_SHALLOW ON SOURCE_SUBDIR none)
+FetchContent_MakeAvailable(miniaudio)
+add_library(miniaudio_lib STATIC src/ui/miniaudio_impl.cpp)
+target_include_directories(miniaudio_lib PUBLIC ${miniaudio_SOURCE_DIR})
+if(MSVC)
+	target_compile_options(miniaudio_lib PRIVATE /utf-8 /W0)
+endif()
 find_package(OpenGL REQUIRED)
 
 # Core: game logic and data only, no window or OpenGL.
@@ -70,10 +79,11 @@ add_executable(lighthouse_line WIN32
 	src/ui/overlay.cpp
 	src/ui/combat_view.cpp
 	src/ui/shooter.cpp
+	src/ui/audio.cpp
 )
-target_link_libraries(lighthouse_line PRIVATE core glad imgui_lib glfw OpenGL::GL)
+target_link_libraries(lighthouse_line PRIVATE core glad imgui_lib miniaudio_lib glfw OpenGL::GL)
 if(WIN32)
-	target_link_libraries(lighthouse_line PRIVATE winmm)
+	target_link_libraries(lighthouse_line PRIVATE winmm imm32)
 endif()
 
 if(MSVC)

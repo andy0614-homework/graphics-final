@@ -29,6 +29,7 @@ build\Release\lighthouse_line.exe
 | L | Switch language |
 | V | Next style (default pencil): pencil, cartoon, realistic (with shadows), ASCII; or use the arc menu on the style button |
 | M | Switch mode: story / shooting. Shooting: mouse aims, left fires, right scopes (sniper), 1-4 or wheel change weapon, Esc shows the cursor |
+| R / N | Reload / mute. The input method is turned off for the game window |
 | E, Enter, click | Continue the dialogue or light a lamp |
 
 ### Story
@@ -77,6 +78,7 @@ build\Release\lighthouse_line.exe
 | L | 切換語言 |
 | V | 切換風格（預設鉛筆）：鉛筆、卡通、寫實（含陰影）、ASCII；也可按風格按鈕開圓弧選單 |
 | M | 切換模式：劇情／射擊。射擊：滑鼠瞄準、左鍵射擊、右鍵開鏡（狙擊）、1-4 或滾輪換武器、Esc 顯示游標 |
+| R / N | 換彈／靜音。遊戲視窗停用輸入法，中文狀態不卡鍵 |
 | E、Enter、點擊 | 繼續對話或點燈 |
 
 ### 劇情

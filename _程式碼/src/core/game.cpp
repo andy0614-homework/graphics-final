@@ -155,6 +155,7 @@ Response Game::combatResponse() const {
 	    {"level", fight.level()},         {"phase", static_cast<int>(fight.phase())},
 	    {"health", fight.heroHealth()},   {"tower", fight.towerHealth()},
 	    {"remaining", fight.remaining()}, {"weapon", fight.weaponIndex()},
+	    {"ammo", fight.ammo()},
 	};
 	return {200, state.dump()};
 }
@@ -282,6 +283,14 @@ Response Game::handleRequest(const std::string& method, const std::string& path,
 	}
 	if (method == "POST" && path == "/combat/fire") {
 		return fireWeapon(body);
+	}
+	if (method == "POST" && path == "/combat/reload") {
+		fight.reload();
+		return combatResponse();
+	}
+	if (method == "POST" && path == "/combat/reload") {
+		fight.reload();
+		return combatResponse();
 	}
 	if (method == "POST" && path == "/combat/weapon") {
 		return selectWeapon(body);

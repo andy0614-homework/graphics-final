@@ -21,6 +21,10 @@ struct Weapon {
 	float range;
 	bool isAutomatic;
 	bool isMelee;
+	// Rounds per magazine; 0 never needs reloading.
+	// 彈匣容量；0 代表不用換彈。
+	int magazine;
+	float reloadSeconds;
 };
 
 struct EnemyType {
@@ -40,9 +44,12 @@ struct Enemy {
 	float age;
 	bool isHurt;
 	bool isTowerHunter;
+	// Seconds spent winding up beside the target.
+	// 貼近目標後的蓄力秒數。
+	float windUp;
 };
 
-enum class CombatEventKind { Shot, Hit, Kill, HeroHit, TowerHit };
+enum class CombatEventKind { Shot, Hit, Kill, HeroHit, TowerHit, Reload };
 
 // Something that just happened, for effects and on-screen text.
 // 剛發生的事，供特效與畫面文字使用。
@@ -57,6 +64,10 @@ struct CombatEvent {
 
 // Rush: fast ride. Defend: crawl past the lighthouse and fight the wave.
 // Rush：高速衝刺。Defend：慢速繞燈塔打一波。
+// Time to swat an enemy before its blow lands.
+// 敵人出手前可以打掉它的時間。
+constexpr float ATTACK_WINDUP = 2.2f;
+
 enum class CombatPhase { Rush, Defend, Cleared, Won, Lost };
 
 // Where things are this frame.
@@ -87,6 +98,14 @@ public:
 
 	void selectWeapon(int index);
 
+	// Start changing the magazine; false when there is no need.
+	// 開始換彈匣；不需要時回傳 false。
+	bool reload();
+	int ammo() const;
+	// Seconds left of the current reload, 0 when ready.
+	// 換彈剩餘秒數，可射擊時為 0。
+	float reloadLeft() const;
+
 	// Hand over the events since the last call.
 	// 交出上次呼叫後發生的事件。
 	std::vector<CombatEvent> takeEvents();
@@ -109,6 +128,8 @@ public:
 private:
 	void readConfig(const std::string& storyText);
 	void startLevel(int number);
+	void refill();
+	void updateReload(float seconds);
 	void advancePhase(float seconds, const Battlefield& field);
 	void spawnEnemies(float seconds, const Battlefield& field);
 	void spawn(const Battlefield& field, bool isTowerHunter);
@@ -136,6 +157,8 @@ private:
 	float spawnWait = 2.0f;
 	float phaseTime = 0.0f;
 	float cooldown = 0.0f;
+	std::vector<int> loaded;
+	float reloading = 0.0f;
 	int lastLevel = 5;
 	int current = 1;
 	int quota = 0;
