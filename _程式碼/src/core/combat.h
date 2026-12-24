@@ -193,8 +193,8 @@ public:
 	// Spare rounds of the held weapon; negative when unlimited.
 	// 手上武器的備彈；無限時為負值。
 	int reserveAmmo() const;
-	// Take an ammunition box: every weapon gets its spare rounds back.
-	// 拿到彈藥箱：所有武器備彈補滿。
+	// Take an ammunition box: magazines and spares are all filled.
+	// 拿到彈藥箱：彈匣與備彈全部補滿。
 	void resupply();
 	// Seconds left of the current reload, 0 when ready.
 	// 換彈剩餘秒數，可射擊時為 0。

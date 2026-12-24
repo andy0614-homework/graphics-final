@@ -191,28 +191,29 @@ void testCombat() {
 	}
 	expect(highest == fight.levelCount() && kills > 30, "levels advance");
 	expect(bosses == fight.levelCount(), "one boss per level");
-	core::Combat sniper;
-	sniper.selectWeapon(1);
+	core::Combat rifle;
+	rifle.selectWeapon(2);
 	for (int i = 0; i < 60 * 60; ++i) {
-		sniper.update(1.0f / 60.0f, field);
-		if (sniper.weaponIndex() == 1) {
-			sniper.fire(field.hero, {0.0f, 1.0f, 0.0f});
+		rifle.update(1.0f / 60.0f, field);
+		if (rifle.weaponIndex() == 2) {
+			rifle.fire(field.hero, {0.0f, 1.0f, 0.0f});
 		}
 	}
-	expect(sniper.weaponIndex() == 0, "a dry rifle falls back to the pistol");
-	expect(sniper.reserveAmmo() < 0, "the pistol never runs out");
-	sniper.selectWeapon(1);
-	sniper.resupply();
-	expect(sniper.reserveAmmo() == 15, "an ammunition box refills the spares");
+	expect(rifle.weaponIndex() == 0, "a dry rifle falls back to the pistol");
+	expect(rifle.reserveAmmo() < 0, "the pistol never runs out");
+	rifle.selectWeapon(2);
+	rifle.resupply();
+	expect(rifle.reserveAmmo() == 180, "an ammunition box refills the spares");
+	expect(rifle.ammo() == 45, "an ammunition box loads the gun too");
 	core::Combat gun;
-	for (int i = 0; i < 12; ++i) {
+	for (int i = 0; i < 18; ++i) {
 		gun.update(0.5f, field);
 		gun.fire(field.hero, {0.0f, -1.0f, 0.0f});
 	}
 	expect(gun.ammo() == 0 && gun.reloadLeft() > 0.0f, "empty magazine reloads");
 	expect(!gun.fire(field.hero, {0.0f, -1.0f, 0.0f}), "no shot while reloading");
 	gun.update(2.0f, field);
-	expect(gun.ammo() == 12, "reload refills");
+	expect(gun.ammo() == 18, "reload refills");
 	fight.selectWeapon(-1);
 	expect(fight.weaponIndex() == 3, "weapon index wraps");
 	expect(!fight.configure("{broken"), "broken combat block is rejected");

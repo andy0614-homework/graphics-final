@@ -379,12 +379,14 @@ void drawAmmoPanel(const core::Game& game, Language language, float scale) {
 	              ImVec2(high.x - 14.0f * scale - wide, low.y + 6.0f * scale), theme().ink,
 	              count.c_str());
 
-	const int perRow = 15;
-	const float step = 15.0f * scale;
+	// Two rows at most: big magazines pack the bullets closer.
+	// 最多兩排：大彈匣就把子彈排密一點。
+	const int perRow = std::max(15, (weapon.magazine + 1) / 2);
+	const float step = 225.0f / perRow * scale;
 	for (int i = 0; i < weapon.magazine; ++i) {
 		const ImVec2 spot(corner.x + (i % perRow) * step,
 		                  low.y + 40.0f * scale + (i / perRow) * 28.0f * scale);
-		drawBullet(spot, 9.0f * scale, 24.0f * scale, i < shown);
+		drawBullet(spot, std::min(9.0f * scale, step - 2.0f * scale), 24.0f * scale, i < shown);
 	}
 	if (fight.reloadLeft() > 0.0f) {
 		const ImVec2 left(low.x, low.y - 14.0f * scale);

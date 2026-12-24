@@ -159,9 +159,9 @@ glm::vec3 beachSpot(const glm::vec3& tower, int index) {
 // Order matters: the models in the renderer follow the same order.
 // 順序固定：renderer 的模型依同樣順序。
 Combat::Combat()
-    : arsenal{{{"手槍", "Pistol"}, 2.0f, 0.28f, 160.0f, false, false, 12, 1.1f},
-	          {{"狙擊槍", "Sniper"}, 8.0f, 1.1f, 320.0f, false, false, 5, 2.2f, 15},
-	          {{"步槍", "Rifle"}, 1.0f, 0.1f, 160.0f, true, false, 30, 1.8f, 90},
+    : arsenal{{{"手槍", "Pistol"}, 2.0f, 0.28f, 160.0f, false, false, 18, 0.7f},
+	          {{"狙擊槍", "Sniper"}, 8.0f, 1.1f, 320.0f, false, false, 8, 1.3f, 32},
+	          {{"步槍", "Rifle"}, 1.0f, 0.1f, 160.0f, true, false, 45, 1.0f, 180},
 	          {{"鐵鏟", "Shovel"}, 6.0f, 0.55f, 9.0f, false, true, 0, 0.0f}},
       types{{{"呆海鷗", "Derp gull"}, 4.0f, 7.0f, 8.0f, 1.9f, 1},
 	        {{"雨燕", "Swift"}, 2.0f, 12.0f, 5.0f, 1.4f, 2},
@@ -249,14 +249,16 @@ void Combat::refill() {
 		loaded.push_back(weapon.magazine);
 	}
 	reloading = 0.0f;
-	resupply();
-}
-
-void Combat::resupply() {
 	spare.clear();
 	for (const Weapon& weapon : arsenal) {
 		spare.push_back(weapon.reserve);
 	}
+}
+
+void Combat::resupply() {
+	// The station also loads every gun, so you can shoot at once.
+	// 彈藥站順便幫每把槍裝滿，拿到就能開火。
+	refill();
 }
 
 int Combat::reserveAmmo() const {
