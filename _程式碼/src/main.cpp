@@ -48,6 +48,8 @@ struct Options {
 	int style = -1;
 	bool isStorySkipped = false;
 	bool isStyleMenuOpen = false;
+	int mode = 0;
+	float fightSeconds = 0.0f;
 };
 
 // Everything the GLFW callbacks need.
@@ -72,6 +74,7 @@ const KeyBinding KEY_MAP[] = {
     {GLFW_KEY_4, ui::Action::ViewTop},        {GLFW_KEY_TAB, ui::Action::ToggleAdvanced},
     {GLFW_KEY_L, ui::Action::ToggleLanguage}, {GLFW_KEY_E, ui::Action::Interact},
     {GLFW_KEY_V, ui::Action::NextStyle},      {GLFW_KEY_ENTER, ui::Action::Interact},
+    {GLFW_KEY_M, ui::Action::NextMode},
 };
 
 Options parseOptions(int argc, char** argv) {
@@ -80,6 +83,10 @@ Options parseOptions(int argc, char** argv) {
 		const std::string name = argv[i];
 		if (name == "--style-menu") {
 			options.isStyleMenuOpen = true;
+		} else if (name == "--mode" && i + 1 < argc) {
+			options.mode = std::atoi(argv[++i]);
+		} else if (name == "--fight" && i + 1 < argc) {
+			options.fightSeconds = std::strtof(argv[++i], nullptr);
 		} else if (name == "--skip-story") {
 			options.isStorySkipped = true;
 		} else if (name == "--style" && i + 1 < argc) {
@@ -190,11 +197,15 @@ void saveScreenshot(const std::string& path, int width, int height) {
 	}
 }
 
-// Drag on empty space rotates the free view.
-// 在空白處拖曳可旋轉自由視角。
-void handleDrag(ui::Camera& camera) {
+// Drag on empty space rotates the free view (right button while shooting).
+// 在空白處拖曳可旋轉自由視角（射擊時用右鍵）。
+void handleDrag(ui::Camera& camera, bool isShooting) {
 	const ImGuiIO& io = ImGui::GetIO();
-	if (io.WantCaptureMouse || !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+	ImGuiMouseButton button = ImGuiMouseButton_Left;
+	if (isShooting) {
+		button = ImGuiMouseButton_Right;
+	}
+	if (io.WantCaptureMouse || !ImGui::IsMouseDown(button)) {
 		return;
 	}
 	camera.orbit(-io.MouseDelta.x, io.MouseDelta.y);
@@ -222,9 +233,10 @@ void runFrame(App& app, GLFWwindow* window, float seconds, float time) {
 	ImGui_ImplOpenGL3_NewFrame();
 	ImGui_ImplGlfw_NewFrame();
 	ImGui::NewFrame();
-	handleDrag(app.camera);
+	handleDrag(app.camera, app.game.mode() == core::GameMode::Shooting);
 	app.game.update(seconds);
-	if (app.hud.draw(app.game, app.camera)) {
+	const render::View view = app.camera.view(app.game, seconds);
+	if (app.hud.draw(app.game, app.camera, view)) {
 		app.renderer.rebuildTrack(app.game);
 	}
 	ImGui::Render();
@@ -233,8 +245,7 @@ void runFrame(App& app, GLFWwindow* window, float seconds, float time) {
 	int height = 0;
 	glfwGetFramebufferSize(window, &width, &height);
 	if (width > 0 && height > 0) {
-		app.renderer.draw(app.game, app.camera.view(app.game), width, height, time,
-		                  app.hud.isPointsVisible);
+		app.renderer.draw(app.game, view, width, height, time, app.hud.isPointsVisible);
 	}
 	ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }
@@ -340,6 +351,29 @@ int main(int argc, char** argv) {
 	if (options.isStorySkipped) {
 		while (app.game.story().line() != nullptr) {
 			app.game.handleRequest("POST", "/story/advance", "");
+		}
+	}
+	if (options.mode == 1) {
+		app.game.handleRequest("PUT", "/settings", "{\"mode\":1}");
+	}
+	// Screenshots: let the fight run, hitting every gull once.
+	// 截圖用：先模擬一段戰鬥，每隻海鷗打一下。
+	int hit = -1;
+	for (float t = 0.0f; t < options.fightSeconds; t += 1.0f / 60.0f) {
+		app.game.update(1.0f / 60.0f);
+		for (const core::Gull& gull : app.game.combat().gulls()) {
+			if (gull.id > hit && gull.age > 1.0f) {
+				const glm::vec3 from = app.game.heroPosition();
+				const glm::vec3 ray = app.game.heroBasis() * gull.offset;
+				const std::string body = "{\"origin\":[" + std::to_string(from.x) + "," +
+				                         std::to_string(from.y) + "," + std::to_string(from.z) +
+				                         "],\"direction\":[" + std::to_string(ray.x) + "," +
+				                         std::to_string(ray.y) + "," + std::to_string(ray.z) + "]}";
+				if (app.game.handleRequest("POST", "/combat/shoot", body).code == 200) {
+					hit = gull.id;
+				}
+				break;
+			}
 		}
 	}
 	if (options.isFinale) {

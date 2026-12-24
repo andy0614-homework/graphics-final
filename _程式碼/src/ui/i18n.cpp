@@ -35,6 +35,15 @@ const Entry ENTRIES[static_cast<int>(Text::Count)] = {
     {"寫實風", "Realistic"},
     {"ASCII 風", "ASCII"},
     {"鉛筆風", "Pencil"},
+    {"劇情", "Story"},
+    {"射擊", "Shooting"},
+    {"你", "You"},
+    {"趕走海鷗", "Gulls chased"},
+    {"按住左鍵丟光彈", "Hold left click to throw"},
+    {"再玩一次", "Play again"},
+    {"車速", "Speed"},
+    {"依坡度自動變速", "Speed follows the slope"},
+    {"防暈模式", "Motion comfort"},
 };
 
 }  // namespace

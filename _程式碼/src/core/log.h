@@ -16,4 +16,5 @@ void writeLog(LogLevel level, const char* file, int line, const std::string& mes
 }  // namespace core
 
 #define LOG_INFO(message) core::writeLog(core::LogLevel::Info, __FILE__, __LINE__, message)
+#define LOG_WARN(message) core::writeLog(core::LogLevel::Warn, __FILE__, __LINE__, message)
 #define LOG_ERROR(message) core::writeLog(core::LogLevel::Error, __FILE__, __LINE__, message)

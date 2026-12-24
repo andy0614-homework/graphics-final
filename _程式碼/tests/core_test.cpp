@@ -3,6 +3,7 @@
 // 曲線數學檢查：C1 接點、等速與請求接口。
 #include "core/game.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -102,9 +103,52 @@ void testStory() {
 	expect(story.line() != nullptr, "broken file explains itself");
 }
 
+// Gulls peck the hero; aimed orbs chase them away.
+// 海鷗會啄主角；瞄準的光彈能把牠們趕走。
+void testCombat() {
+	core::Combat idle;
+	for (int i = 0; i < 60 * 120; ++i) {
+		idle.update(1.0f / 60.0f);
+	}
+	expect(idle.isHeroHurt() && idle.isLost(), "unopposed gulls win");
+
+	core::Combat fight;
+	for (int i = 0; i < 60 * 120; ++i) {
+		fight.update(1.0f / 60.0f);
+		if (!fight.gulls().empty()) {
+			const glm::vec3 spot = fight.gulls().back().offset;
+			fight.shoot(glm::vec3(0.0f), spot);
+		}
+	}
+	expect(fight.isWon(), "aimed shots win");
+	expect(!fight.configure("{broken"), "broken combat block is rejected");
+}
+
+// The speed follows the slope and stays in a safe range.
+// 速度隨坡度變化且在合理範圍。
+void testSpeed() {
+	core::Game game;
+	float slowest = 1000.0f;
+	float fastest = 0.0f;
+	for (int i = 0; i < 60 * 60; ++i) {
+		game.update(1.0f / 60.0f);
+		if (i > 600) {
+			slowest = std::min(slowest, game.currentSpeed());
+			fastest = std::max(fastest, game.currentSpeed());
+		}
+	}
+	expect(slowest > 4.0f && fastest < 25.0f, "speed stays in range");
+	expect(fastest - slowest > 4.0f, "speed changes with the slope");
+	expect(game.handleRequest("POST", "/combat/shoot", "{}").code == 409, "no shot in story mode");
+	expect(game.handleRequest("PUT", "/settings", "{\"mode\":1}").code == 200, "mode");
+	expect(game.handleRequest("POST", "/combat/shoot", "{}").code == 400, "bad shot body");
+}
+
 }  // namespace
 
 int main() {
+	testCombat();
+	testSpeed();
 	testStory();
 	testQuality();
 	testContinuity(core::SplineType::CatmullRom);

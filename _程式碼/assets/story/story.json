@@ -23,6 +23,20 @@
       "en": "The lighthouse is awake"
     }
   },
+  "combat": {
+    "gullsToWin": 15,
+    "gullHealth": 3,
+    "heroHealth": 100,
+    "peckDamage": 10,
+    "win": {
+      "zh": "海鷗都回家了，列車平安！",
+      "en": "The gulls flew home. The train is safe!"
+    },
+    "lose": {
+      "zh": "被啄得站不住了……",
+      "en": "Too many pecks..."
+    }
+  },
   "lampSpots": [
     0.14,
     0.3,

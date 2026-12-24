@@ -6,6 +6,7 @@
 #include "render/scene.h"
 
 #include <algorithm>
+#include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
 
 namespace render {
@@ -119,10 +120,18 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 	createShadowMap(shadowFrame, shadowDepth);
 	buildScenery(scenery);
 	scenery.upload();
-	buildCar(headCar, true);
-	headCar.upload();
-	buildCar(tailCar, false);
-	tailCar.upload();
+	const CarKind kinds[CAR_COUNT] = {CarKind::Head, CarKind::Conductor, CarKind::Cargo};
+	for (int i = 0; i < CAR_COUNT; ++i) {
+		buildCar(cars[i], kinds[i]);
+		cars[i].upload();
+	}
+	buildHero(hero);
+	hero.upload();
+	buildGull(gullBody, gullWing);
+	gullBody.upload();
+	gullWing.upload();
+	buildOrb(orb);
+	orb.upload();
 	for (int layer = 0; layer < 3; ++layer) {
 		buildDetail(details[layer], layer);
 		details[layer].upload();
@@ -205,12 +214,12 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 
 	for (int i = 0; i < CAR_COUNT; ++i) {
 		sceneShader.set("uModel", carMatrix(game.trainFrame(CAR_SPACING * i)));
-		if (i == 0) {
-			headCar.draw();
-			continue;
+		cars[i].draw();
+		if (i == 0 && !isHeroHidden) {
+			hero.draw();
 		}
-		tailCar.draw();
 	}
+	drawCombat(game);
 
 	for (int i = 0; i < game.story().lampCount(); ++i) {
 		sceneShader.set("uModel", glm::translate(glm::mat4(1.0f), game.lampPosition(i)));
@@ -231,6 +240,40 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 	for (const glm::vec3& point : game.track().points()) {
 		sceneShader.set("uModel", glm::translate(glm::mat4(1.0f), point));
 		marker.draw();
+	}
+}
+
+void Renderer::drawCombat(const core::Game& game) {
+	if (game.mode() != core::GameMode::Shooting) {
+		return;
+	}
+	const glm::vec3 center = game.heroPosition();
+	const glm::mat3 basis = game.heroBasis();
+	const glm::vec3 up(0.0f, 1.0f, 0.0f);
+	const glm::vec3 nose(0.0f, 0.0f, 1.0f);
+	for (const core::Gull& gull : game.combat().gulls()) {
+		const glm::vec3 offset = basis * gull.offset;
+		// Face the train while diving, away from it while leaving.
+		// 俯衝時面向列車，離開時背向。
+		float turn = std::atan2(-offset.x, -offset.z);
+		if (gull.isLeaving) {
+			turn = std::atan2(offset.x, offset.z);
+		}
+		glm::mat4 placed = glm::translate(glm::mat4(1.0f), center + offset);
+		placed = glm::scale(glm::rotate(placed, turn, up), glm::vec3(1.25f));
+		sceneShader.set("uModel", placed);
+		gullBody.draw();
+
+		const float flap = std::sin(gull.age * 9.0f) * 0.6f;
+		sceneShader.set("uModel", glm::rotate(placed, flap, nose));
+		gullWing.draw();
+		const glm::mat4 mirrored = glm::rotate(placed, 3.14159265f, up);
+		sceneShader.set("uModel", glm::rotate(mirrored, flap, nose));
+		gullWing.draw();
+	}
+	for (const core::Shot& shot : game.combat().shots()) {
+		sceneShader.set("uModel", glm::translate(glm::mat4(1.0f), center + basis * shot.offset));
+		orb.draw();
 	}
 }
 
@@ -349,6 +392,7 @@ void Renderer::draw(const core::Game& game, const View& view, int width, int hei
 	const glm::vec3 mirroredEye(view.eye.x, -view.eye.y, view.eye.z);
 
 	style = static_cast<int>(game.renderStyle());
+	isHeroHidden = view.isFirstPerson;
 	shaderTime = time;
 	glEnable(GL_DEPTH_TEST);
 	if (game.renderStyle() == core::RenderStyle::Realistic) {

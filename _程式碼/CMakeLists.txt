@@ -29,6 +29,7 @@ add_library(core STATIC
 	src/core/game.cpp
 	src/core/quality.cpp
 	src/core/story.cpp
+	src/core/combat.cpp
 )
 target_include_directories(core PUBLIC src)
 target_link_libraries(core PUBLIC glm::glm nlohmann_json::nlohmann_json)
@@ -64,6 +65,8 @@ add_executable(lighthouse_line WIN32
 	src/ui/dialog.cpp
 	src/ui/theme.cpp
 	src/ui/style_menu.cpp
+	src/ui/overlay.cpp
+	src/ui/combat_view.cpp
 )
 target_link_libraries(lighthouse_line PRIVATE core glad imgui_lib glfw OpenGL::GL)
 if(WIN32)

@@ -28,8 +28,24 @@ void buildBeacon(Mesh& lantern, Mesh& beams);
 // 沿曲線的鐵軌、枕木與支架。
 void buildTrack(Mesh& mesh, const core::Track& track);
 
+// Who or what a train car carries.
+// 車廂載的是誰或什麼。
+enum class CarKind { Head, Conductor, Cargo };
+
 // One train car in local space, +z is forward.
 // 區域座標的一節車廂，+z 為車頭方向。
-void buildCar(Mesh& mesh, bool isHead);
+void buildCar(Mesh& mesh, CarKind kind);
+
+// The main character, kept separate so the ride view can hide it.
+// 主角單獨成網格，車頭視角時可隱藏。
+void buildHero(Mesh& mesh);
+
+// Chubby seagull and its right wing; the origin is the body centre.
+// 圓滾滾的海鷗與右翅；原點在身體中心。
+void buildGull(Mesh& body, Mesh& wing);
+
+// Glowing orb thrown by the hero.
+// 主角丟出的發光彈。
+void buildOrb(Mesh& mesh);
 
 }  // namespace render

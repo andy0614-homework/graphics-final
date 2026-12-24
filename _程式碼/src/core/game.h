@@ -3,6 +3,7 @@
 // 遊戲狀態，以及 UI 使用的仿 REST 接口。
 #pragma once
 
+#include "core/combat.h"
 #include "core/quality.h"
 #include "core/story.h"
 #include "core/track.h"
@@ -16,6 +17,10 @@ namespace core {
 enum class RenderStyle { Cartoon, Realistic, Ascii, Pencil };
 
 constexpr int STYLE_COUNT = 4;
+
+// Story ride or seagull shooting.
+// 劇情兜風或射擊海鷗。
+enum class GameMode { Story, Shooting };
 
 // Reply of one request: HTTP-like code and a JSON body.
 // 一次請求的回覆：類 HTTP 狀態碼與 JSON 內容。
@@ -45,6 +50,25 @@ public:
 
 	const Story& story() const;
 
+	GameMode mode() const;
+	const Combat& combat() const;
+
+	// Where the main character sits, in the head car.
+	// 主角在車頭的位置。
+	glm::vec3 heroPosition() const;
+
+	// Local axes of the hero (right, world up, forward on the ground).
+	// 主角的局部座標軸（右、世界上方、水平前方）。
+	glm::mat3 heroBasis() const;
+
+	// Speed of the train right now.
+	// 列車目前的速度。
+	float currentSpeed() const;
+
+	// Motion comfort: level horizon and gentle acceleration.
+	// 防暈：地平線保持水平、加速度放緩。
+	bool isComfort() const;
+
 	// Load dialogue, goals and lamp places from story.json text.
 	// 由 story.json 內容載入台詞、目標與海燈位置。
 	bool loadStory(const std::string& text);
@@ -66,6 +90,12 @@ private:
 	Response stateResponse() const;
 	Response applySettings(const std::string& body);
 	Response storyResponse() const;
+	Response combatResponse() const;
+	Response shootOrb(const std::string& body);
+
+	// Faster downhill, slower uphill, changed gradually.
+	// 下坡快、上坡慢，且逐漸變化。
+	void updateSpeed(float seconds);
 
 	// Slow down near lamps and stop while people talk.
 	// 靠近燈時減速，對話時停車。
@@ -75,13 +105,18 @@ private:
 	Track coaster;
 	QualityGovernor governor;
 	Story tale;
+	Combat fight;
+	GameMode playMode = GameMode::Story;
 	RenderStyle style = RenderStyle::Pencil;
 	float throttle = 0.0f;
 	float distance = 0.0f;
 	float parameter = 0.0f;
 	float speed = 11.0f;
+	float velocity = 11.0f;
 	bool isRunning = true;
 	bool isArcLength = true;
+	bool isAutoSpeed = true;
+	bool isComfortOn = true;
 };
 
 }  // namespace core

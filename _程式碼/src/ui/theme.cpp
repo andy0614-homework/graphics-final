@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace ui {
 namespace {
@@ -118,6 +119,39 @@ void drawDisc(ImDrawList* list, const ImVec2& centre, float radius, bool isSelec
 		return;
 	}
 	list->AddCircle(centre, radius, theme().accent, 0, 2.0f * scale);
+}
+
+// Pill button that grows on hover and shrinks when pressed (no colour change).
+// 膠囊按鈕：滑過放大、按下縮小（不靠變色回饋）。
+bool pillButton(const char* id, const char* icon, const char* label, bool isSelected, float scale) {
+	const std::string text = std::string(icon) + "  " + label;
+	const ImVec2 textSize = ImGui::CalcTextSize(text.c_str());
+	const ImVec2 size(textSize.x + 28.0f * scale, textSize.y + 18.0f * scale);
+	const ImVec2 origin = ImGui::GetCursorScreenPos();
+	const bool isClicked = ImGui::InvisibleButton(id, size);
+
+	float grow = 0.0f;
+	if (ImGui::IsItemHovered()) {
+		grow = 2.0f * scale;
+	}
+	if (ImGui::IsItemActive()) {
+		grow = -2.0f * scale;
+	}
+	ImU32 fill = theme().panel;
+	ImU32 ink = theme().ink;
+	if (isSelected) {
+		fill = theme().accent;
+		ink = theme().accentInk;
+	}
+
+	ImDrawList* list = ImGui::GetWindowDrawList();
+	const ImVec2 low(origin.x - grow, origin.y - grow);
+	const ImVec2 high(origin.x + size.x + grow, origin.y + size.y + grow);
+	list->AddRectFilled(low, high, fill, theme().rounding * scale);
+	list->AddText(
+	    ImVec2(origin.x + (size.x - textSize.x) * 0.5f, origin.y + (size.y - textSize.y) * 0.5f),
+	    ink, text.c_str());
+	return isClicked;
 }
 
 }  // namespace ui

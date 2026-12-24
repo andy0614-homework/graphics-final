@@ -24,7 +24,8 @@ enum class Action {
 	ToggleAdvanced,
 	ToggleLanguage,
 	Interact,
-	NextStyle
+	NextStyle,
+	NextMode
 };
 
 class Hud {
@@ -47,10 +48,13 @@ public:
 
 	// Build the interface; true when the track must be rebuilt.
 	// 建立介面；需要重建軌道時回傳 true。
-	bool draw(core::Game& game, Camera& camera);
+	bool draw(core::Game& game, Camera& camera, const render::View& view);
 
 private:
 	void drawTitle() const;
+	// Story / shooting switch, always on screen.
+	// 劇情與射擊切換，永遠顯示。
+	void drawModeSwitch(core::Game& game, Camera& camera);
 	void drawBar(core::Game& game, Camera& camera);
 	bool drawAdvanced(core::Game& game);
 

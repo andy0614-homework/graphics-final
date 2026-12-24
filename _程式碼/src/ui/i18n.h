@@ -31,6 +31,15 @@ enum class Text {
 	StyleRealistic,
 	StyleAscii,
 	StylePencil,
+	ModeStory,
+	ModeShooting,
+	HeroTag,
+	Repelled,
+	ShootHint,
+	Restart,
+	TrainSpeed,
+	AutoSpeed,
+	Comfort,
 	Count
 };
 

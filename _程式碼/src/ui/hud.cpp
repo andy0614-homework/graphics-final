@@ -3,6 +3,8 @@
 // 介面繪製；只透過 handleRequest 與 core 溝通。
 #include "ui/hud.h"
 
+#include "ui/combat_view.h"
+#include "ui/overlay.h"
 #include "ui/theme.h"
 
 #include <imgui.h>
@@ -25,6 +27,8 @@ const char* const ICON_TOP = "\ue0df";
 const char* const ICON_ADVANCED = "\ue29a";
 const char* const ICON_LANGUAGE = "\ue0fe";
 const char* const ICON_STYLE = "\ue1dd";
+const char* const ICON_STORY = "\ue05f";
+const char* const ICON_SHOOT = "\ue0ac";
 
 // Read the game state through the interface.
 // 透過接口讀取遊戲狀態。
@@ -34,39 +38,6 @@ Json readState(core::Game& game) {
 
 void sendSettings(core::Game& game, const Json& settings) {
 	game.handleRequest("PUT", "/settings", settings.dump());
-}
-
-// Pill button that grows on hover and shrinks when pressed (no colour change).
-// 膠囊按鈕：滑過放大、按下縮小（不靠變色回饋）。
-bool pillButton(const char* id, const char* icon, const char* label, bool isSelected, float scale) {
-	const std::string text = std::string(icon) + "  " + label;
-	const ImVec2 textSize = ImGui::CalcTextSize(text.c_str());
-	const ImVec2 size(textSize.x + 28.0f * scale, textSize.y + 18.0f * scale);
-	const ImVec2 origin = ImGui::GetCursorScreenPos();
-	const bool isClicked = ImGui::InvisibleButton(id, size);
-
-	float grow = 0.0f;
-	if (ImGui::IsItemHovered()) {
-		grow = 2.0f * scale;
-	}
-	if (ImGui::IsItemActive()) {
-		grow = -2.0f * scale;
-	}
-	ImU32 fill = theme().panel;
-	ImU32 ink = theme().ink;
-	if (isSelected) {
-		fill = theme().accent;
-		ink = theme().accentInk;
-	}
-
-	ImDrawList* list = ImGui::GetWindowDrawList();
-	const ImVec2 low(origin.x - grow, origin.y - grow);
-	const ImVec2 high(origin.x + size.x + grow, origin.y + size.y + grow);
-	list->AddRectFilled(low, high, fill, theme().rounding * scale);
-	list->AddText(
-	    ImVec2(origin.x + (size.x - textSize.x) * 0.5f, origin.y + (size.y - textSize.y) * 0.5f),
-	    ink, text.c_str());
-	return isClicked;
 }
 
 // Fonts: a CJK system font with Lucide merged into it.
@@ -118,8 +89,14 @@ void Hud::apply(Action action, core::Game& game, Camera& camera) {
 	} else if (action == Action::NextStyle) {
 		const int style = readState(game).at("style").get<int>();
 		sendSettings(game, {{"style", (style + 1) % core::STYLE_COUNT}});
+	} else if (action == Action::NextMode) {
+		const int mode = readState(game).at("mode").get<int>();
+		sendSettings(game, {{"mode", 1 - mode}});
+		camera.mode = CameraMode::Chase;
 	} else if (action == Action::Interact) {
-		dialog.interact(game);
+		if (game.mode() == core::GameMode::Story) {
+			dialog.interact(game);
+		}
 	} else if (action == Action::ToggleAdvanced) {
 		isAdvancedOpen = !isAdvancedOpen;
 	} else if (language == Language::Chinese) {
@@ -211,6 +188,28 @@ void Hud::drawBar(core::Game& game, Camera& camera) {
 	}
 }
 
+void Hud::drawModeSwitch(core::Game& game, Camera& camera) {
+	const ImVec2 screen = ImGui::GetIO().DisplaySize;
+	ImGui::SetNextWindowPos(ImVec2(screen.x * 0.5f, 10.0f * uiScale), ImGuiCond_Always,
+	                        ImVec2(0.5f, 0.0f));
+	ImGui::Begin("##mode", nullptr,
+	             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground |
+	                 ImGuiWindowFlags_AlwaysAutoResize);
+	const bool isShooting = game.mode() == core::GameMode::Shooting;
+	if (pillButton("story", ICON_STORY, translate(Text::ModeStory, language), !isShooting,
+	               uiScale) &&
+	    isShooting) {
+		apply(Action::NextMode, game, camera);
+	}
+	ImGui::SameLine();
+	if (pillButton("shooting", ICON_SHOOT, translate(Text::ModeShooting, language), isShooting,
+	               uiScale) &&
+	    !isShooting) {
+		apply(Action::NextMode, game, camera);
+	}
+	ImGui::End();
+}
+
 bool Hud::drawAdvanced(core::Game& game) {
 	const ImVec2 screen = ImGui::GetIO().DisplaySize;
 	ImGui::SetNextWindowPos(ImVec2(screen.x - 16.0f * uiScale, 16.0f * uiScale), ImGuiCond_Always,
@@ -223,6 +222,14 @@ bool Hud::drawAdvanced(core::Game& game) {
 	bool isBSpline = state.at("bspline").get<bool>();
 	float speed = state.at("speed").get<float>();
 	bool isTrackChanged = false;
+	bool isAutoSpeed = state.at("autoSpeed").get<bool>();
+	bool isComfort = state.at("comfort").get<bool>();
+	if (ImGui::Checkbox(translate(Text::Comfort, language), &isComfort)) {
+		sendSettings(game, {{"comfort", isComfort}});
+	}
+	if (ImGui::Checkbox(translate(Text::AutoSpeed, language), &isAutoSpeed)) {
+		sendSettings(game, {{"autoSpeed", isAutoSpeed}});
+	}
 
 	if (ImGui::Checkbox(translate(Text::ArcLength, language), &isArcLength)) {
 		sendSettings(game, {{"arcLength", isArcLength}});
@@ -259,16 +266,27 @@ bool Hud::drawAdvanced(core::Game& game) {
 	return isTrackChanged;
 }
 
-bool Hud::draw(core::Game& game, Camera& camera) {
+bool Hud::draw(core::Game& game, Camera& camera, const render::View& view) {
 	setTheme(static_cast<int>(game.renderStyle()));
 	// Dark card behind the top-left text so every style stays readable.
 	// 左上文字墊深色底，任何風格都看得清楚。
 	drawFrame(ImGui::GetBackgroundDrawList(), ImVec2(12.0f * uiScale, 10.0f * uiScale),
-	          ImVec2(300.0f * uiScale, 110.0f * uiScale), uiScale);
+	          ImVec2(300.0f * uiScale, 138.0f * uiScale), uiScale);
 	drawTitle();
+	const std::string speed = std::string(translate(Text::TrainSpeed, language)) + " " +
+	                          std::to_string(static_cast<int>(game.currentSpeed() * 3.6f)) +
+	                          " km/h";
+	ImGui::GetForegroundDrawList()->AddText(ImVec2(24.0f * uiScale, 108.0f * uiScale), theme().ink,
+	                                        speed.c_str());
+	drawSpeedEffect(game, uiScale);
+	drawHeroTag(game, view, language, uiScale);
+	drawModeSwitch(game, camera);
 	// The dialogue box takes the place of the control bar.
 	// 對話時以對話框取代控制列。
-	if (!dialog.draw(game, language, uiScale)) {
+	if (game.mode() == core::GameMode::Shooting) {
+		drawCombatView(game, view, language, uiScale);
+		drawBar(game, camera);
+	} else if (!dialog.draw(game, language, uiScale)) {
 		drawBar(game, camera);
 	} else {
 		styleMenu.close();
@@ -277,7 +295,7 @@ bool Hud::draw(core::Game& game, Camera& camera) {
 		}
 	}
 	if (camera.mode == CameraMode::Free) {
-		const ImVec2 spot(24.0f * uiScale, 112.0f * uiScale);
+		const ImVec2 spot(24.0f * uiScale, 146.0f * uiScale);
 		ImGui::GetForegroundDrawList()->AddText(spot, theme().ink,
 		                                        translate(Text::OrbitHint, language));
 	}

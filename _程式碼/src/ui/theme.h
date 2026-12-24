@@ -29,4 +29,8 @@ void drawFrame(ImDrawList* list, const ImVec2& low, const ImVec2& high, float sc
 // 目前風格的圓鈕底（ASCII 用方框）。
 void drawDisc(ImDrawList* list, const ImVec2& centre, float radius, bool isSelected, float scale);
 
+// Pill button that grows on hover and shrinks when pressed.
+// 膠囊按鈕：滑過放大、按下縮小。
+bool pillButton(const char* id, const char* icon, const char* label, bool isSelected, float scale);
+
 }  // namespace ui

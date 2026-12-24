@@ -5,27 +5,25 @@
 
 #include <algorithm>
 #include <cmath>
+#include <glm/gtc/matrix_transform.hpp>
 
 namespace ui {
 namespace {
 
-// Look forward from just above the head car.
-// 從車頭上方往前看。
-render::View rideView(const core::Game& game) {
-	const core::Frame head = game.trainFrame(0.3f);
-	const core::Frame ahead = game.trainFrame(-9.0f);
-	const glm::vec3 eye = head.position + head.up * 2.5f;
-	return {eye, ahead.position + ahead.up * 1.3f, head.up, 72.0f};
-}
+// Higher is snappier; comfort follows more slowly.
+// 數值越大越跟手；防暈模式跟得較慢。
+constexpr float COMFORT_FOLLOW = 3.0f;
+constexpr float WILD_FOLLOW = 12.0f;
+const glm::vec3 WORLD_UP(0.0f, 1.0f, 0.0f);
 
-// Follow from behind and to the side.
-// 從後方側邊跟車。
-render::View chaseView(const core::Game& game) {
-	const core::Frame middle = game.trainFrame(3.0f);
-	const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
-	const glm::vec3 eye =
-	    middle.position - middle.forward * 15.0f + middle.right * 9.0f + worldUp * 6.0f;
-	return {eye, middle.position + middle.forward * 5.0f + worldUp, worldUp, 55.0f};
+// Bank into the turn (only when comfort is off).
+// 轉彎時側傾（僅關閉防暈時）。
+glm::vec3 bankedUp(const core::Game& game, const glm::vec3& forward) {
+	const core::Frame ahead = game.trainFrame(-10.0f);
+	const float turn = glm::cross(forward, ahead.forward).y;
+	const float roll = std::clamp(-turn * 0.9f, -0.6f, 0.6f);
+	const glm::mat4 tilt = glm::rotate(glm::mat4(1.0f), roll, forward);
+	return glm::vec3(tilt * glm::vec4(WORLD_UP, 0.0f));
 }
 
 }  // namespace
@@ -39,20 +37,87 @@ void Camera::zoom(float wheel) {
 	radius = std::clamp(radius * (1.0f - wheel * 0.1f), 20.0f, 260.0f);
 }
 
-render::View Camera::view(const core::Game& game) const {
+void Camera::follow(const glm::vec3& wanted, float seconds, bool isComfort) {
+	if (glm::length(heading) < 0.5f) {
+		heading = wanted;
+		return;
+	}
+	float rate = WILD_FOLLOW;
+	if (isComfort) {
+		rate = COMFORT_FOLLOW;
+	}
+	const float blend = 1.0f - std::exp(-rate * seconds);
+	heading = glm::normalize(glm::mix(heading, wanted, blend));
+}
+
+// Look forward from just above the hero's head.
+// 從主角頭頂往前看。
+render::View Camera::rideView(const core::Game& game, float seconds) {
+	const core::Frame head = game.trainFrame(0.3f);
+	const bool isComfort = game.isComfort();
+	glm::vec3 wanted = head.forward;
+	if (isComfort) {
+		// Less pitch keeps the horizon calm.
+		// 俯仰減小，地平線較穩。
+		wanted = glm::normalize(glm::vec3(wanted.x, wanted.y * 0.4f, wanted.z));
+	}
+	follow(wanted, seconds, isComfort);
+
+	const glm::vec3 eye = head.position + WORLD_UP * 2.8f;
+	glm::vec3 up = WORLD_UP;
+	float field = 66.0f;
+	if (!isComfort) {
+		up = bankedUp(game, head.forward);
+		field = std::clamp(64.0f + game.currentSpeed() * 1.5f, 66.0f, 96.0f);
+	}
+	return {eye, eye + heading * 10.0f - WORLD_UP, up, field, true};
+}
+
+// Follow from behind and to the side.
+// 從後方側邊跟車。
+render::View Camera::chaseView(const core::Game& game, float seconds) {
+	const core::Frame middle = game.trainFrame(3.0f);
+	const glm::vec3 flat = glm::normalize(glm::vec3(middle.forward.x, 0.0f, middle.forward.z));
+	follow(flat, seconds, game.isComfort());
+
+	const glm::vec3 side = glm::normalize(glm::cross(heading, WORLD_UP));
+	const glm::vec3 eye = middle.position - heading * 15.0f + side * 9.0f + WORLD_UP * 6.5f;
+	float field = 55.0f;
+	if (!game.isComfort()) {
+		field = std::clamp(46.0f + game.currentSpeed() * 1.2f, 52.0f, 76.0f);
+	}
+	return {eye, middle.position + heading * 5.0f + WORLD_UP, WORLD_UP, field, false};
+}
+
+// Behind the hero, looking up at the incoming gulls.
+// 主角後上方，看向飛來的海鷗。
+render::View Camera::shootingView(const core::Game& game) const {
+	const glm::vec3 hero = game.heroPosition();
+	const glm::vec3 forward = game.heroBasis()[2];
+	glm::vec3 eye = hero - forward * 12.0f + WORLD_UP * 5.0f;
+	// Going downhill the rear cars sit higher; stay above them.
+	// 下坡時後車廂較高，鏡頭要在它們上方。
+	eye.y = std::max(eye.y, game.trainFrame(8.0f).position.y + 6.5f);
+	return {eye, hero + forward * 14.0f + WORLD_UP * 3.0f, WORLD_UP, 64.0f, false};
+}
+
+render::View Camera::view(const core::Game& game, float seconds) {
 	if (mode == CameraMode::Ride) {
-		return rideView(game);
+		return rideView(game, seconds);
 	}
 	if (mode == CameraMode::Chase) {
-		return chaseView(game);
+		if (game.mode() == core::GameMode::Shooting) {
+			return shootingView(game);
+		}
+		return chaseView(game, seconds);
 	}
 	if (mode == CameraMode::Top) {
-		return {{0.0f, 190.0f, -5.0f}, {0.0f, 0.0f, -5.0f}, {0.0f, 0.0f, -1.0f}, 45.0f};
+		return {{0.0f, 190.0f, -5.0f}, {0.0f, 0.0f, -5.0f}, {0.0f, 0.0f, -1.0f}, 45.0f, false};
 	}
 	const glm::vec3 center(0.0f, 8.0f, -8.0f);
 	const glm::vec3 offset(std::sin(yaw) * std::cos(pitch), std::sin(pitch),
 	                       std::cos(yaw) * std::cos(pitch));
-	return {center + offset * radius, center, {0.0f, 1.0f, 0.0f}, 48.0f};
+	return {center + offset * radius, center, WORLD_UP, 48.0f, false};
 }
 
 }  // namespace ui

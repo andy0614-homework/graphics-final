@@ -17,6 +17,9 @@ struct View {
 	glm::vec3 target;
 	glm::vec3 up;
 	float fieldOfView;
+	// Seeing through the hero's eyes.
+	// 是否為主角第一人稱。
+	bool isFirstPerson;
 };
 
 // Off-screen render target.
@@ -52,6 +55,9 @@ private:
 	void resizeTargets(int width, int height, const core::QualitySettings& quality);
 	void drawWorld(const core::Game& game, const glm::mat4& viewProjection, const glm::vec3& eye,
 	               const glm::vec4& clipPlane, float time, bool isPointsVisible);
+	// Seagulls and orbs of the shooting mode.
+	// 射擊模式的海鷗與光彈。
+	void drawCombat(const core::Game& game);
 	void drawSky(const glm::mat4& viewProjection, const glm::vec3& eye, float time);
 	void drawWater(const glm::mat4& viewProjection, const glm::vec3& eye, float time);
 	void drawBeams(const glm::mat4& viewProjection, float time);
@@ -68,8 +74,11 @@ private:
 	Shader compositeShader;
 	Mesh scenery;
 	Mesh rails;
-	Mesh headCar;
-	Mesh tailCar;
+	Mesh cars[3];
+	Mesh hero;
+	Mesh gullBody;
+	Mesh gullWing;
+	Mesh orb;
 	Mesh marker;
 	Mesh water;
 	Mesh dimLamp;
@@ -82,6 +91,7 @@ private:
 	GLuint shadowDepth = 0;
 	glm::mat4 lightViewProjection{1.0f};
 	int style = 0;
+	bool isHeroHidden = false;
 	float shaderTime = 0.0f;
 	Target reflection;
 	Target refraction;
