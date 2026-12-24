@@ -34,9 +34,9 @@ constexpr float AIMING_SPEED = 8.0f;
 const glm::vec3 TOWER_TARGET(LIGHTHOUSE_X, 20.0f, LIGHTHOUSE_Z);
 constexpr float SLOW_PACE = 0.4f;
 constexpr float PACE_RATE = 3.0f;
-// The fork slows time only for the last part of its countdown.
-// 岔路只在倒數末段放慢。
-constexpr float SLOW_FORK = 0.45f;
+// Matches where the fork keys appear on screen.
+// 與畫面出現岔路按鍵的時機一致。
+constexpr float SLOW_FORK = 0.55f;
 constexpr float REFERENCE_SPEED = 11.0f;
 constexpr float SOFT_GRAVITY = 6.0f;
 constexpr float SOFT_ACCELERATION = 4.5f;
@@ -96,7 +96,9 @@ void Game::update(float seconds) {
 // 要按鍵時放慢世界；僅限單人，否則會拖慢別人。
 void Game::updatePace(float seconds) {
 	const float choosing = forkPrompt();
-	const bool isChoosing = choosing > 0.0f && choosing < SLOW_FORK;
+	// Slow only until a side is picked.
+	// 選好邊就恢復速度。
+	const bool isChoosing = choosing > 0.0f && choosing < SLOW_FORK && !fork().isPicked();
 	const bool isAsked =
 	    jumpPrompt() > 0.0f || duckPrompt() > 0.0f || repairPrompt() > 0.0f || isChoosing;
 	float wanted = 1.0f;

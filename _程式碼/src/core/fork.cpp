@@ -20,7 +20,7 @@ constexpr float GAP_LENGTH = 8.0f;
 // The box stands past the gap, and can be fixed this long before reaching it.
 // 電箱在斷軌之後；到達前這段時間內可以修。
 constexpr float BOX_FROM = 36.0f;
-constexpr float REPAIR_SECONDS = 1.4f;
+constexpr float REPAIR_SECONDS = 2.4f;
 constexpr float REPAIR_SHORTEST = 10.0f;
 // The sign appears this many seconds ahead.
 // 指示牌提前出現的秒數。
@@ -93,6 +93,7 @@ ForkResult Fork::update(float seconds, float distance, float speed, bool isClear
 		isPassed = false;
 		isDone = false;
 		taps = 0;
+		hasPicked = false;
 
 		++changes;
 		return ForkResult::Ahead;
@@ -128,7 +129,12 @@ bool Fork::choose(int wanted) {
 		return false;
 	}
 	chosen = wanted;
+	hasPicked = true;
 	return true;
+}
+
+bool Fork::isPicked() const {
+	return hasPicked;
 }
 
 float Fork::repairPrompt(float distance, float speed) const {

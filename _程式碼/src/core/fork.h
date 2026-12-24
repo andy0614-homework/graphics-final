@@ -42,7 +42,10 @@ public:
 	// Taps already made on the box.
 	// 電箱已敲的次數。
 	int tapCount() const;
-	static constexpr int TAPS = 3;
+	static constexpr int TAPS = 10;
+	// True once the player has thrown the switch for this fork.
+	// 玩家對這個岔路扳過道後為真。
+	bool isPicked() const;
 	// Whether the faulty branch also has a gap to jump.
 	// 故障支線是否還有斷軌要跳。
 	bool hasGap() const;
@@ -94,6 +97,7 @@ private:
 	bool isDone = false;
 	bool isGapped = false;
 	int taps = 0;
+	bool hasPicked = false;
 	int changes = 0;
 };
 

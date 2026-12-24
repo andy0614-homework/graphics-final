@@ -160,7 +160,7 @@ std::string Game::exportSnapshot() {
 		cars.push_back({{rails.blown.start, rails.blown.end, rails.jump.start, rails.jump.end,
 		                 rails.beam, rails.ducking, rails.isArmed, rails.isBraced},
 		                {split.begin, split.fault, split.chosen, split.isLocked, split.isGapped,
-		                 split.isDone, split.taps}});
+		                 split.isDone, split.taps, split.hasPicked}});
 	}
 	const Json state = {
 	    {"track", coaster.toText()},
@@ -267,6 +267,7 @@ bool Game::importSnapshot(const std::string& text) {
 			split.isGapped = fork.at(4).get<bool>();
 			split.isDone = fork.at(5).get<bool>();
 			split.taps = fork.at(6).get<int>();
+			split.hasPicked = fork.at(7).get<bool>();
 
 			const float blownStart = rail.at(0).get<float>();
 			const float beam = rail.at(4).get<float>();

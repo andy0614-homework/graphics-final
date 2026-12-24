@@ -665,10 +665,10 @@ void CombatView::drawRepair(const core::Game& game, const ImVec2& spot, float sc
 	shownTaps = taps;
 	const float age = static_cast<float>(now - tapTime);
 	ImU32 heat = WARN_COLOR;
-	if (taps == 1) {
-		heat = IM_COL32(255, 145, 40, 255);
-	} else if (taps == 2) {
+	if (taps > core::Fork::TAPS * 2 / 3) {
 		heat = IM_COL32(255, 80, 60, 255);
+	} else if (taps > core::Fork::TAPS / 3) {
+		heat = IM_COL32(255, 145, 40, 255);
 	}
 	const ImU32 done = IM_COL32(80, 230, 120, 255);
 	const float left = game.repairPrompt();
@@ -690,10 +690,15 @@ void CombatView::drawRepair(const core::Game& game, const ImVec2& spot, float sc
 			fill = heat;
 		}
 		drawKey(spot, "E", left, heat, fill, scale * (1.0f + 0.5f * pop));
+		if (taps > 0) {
+			drawLabel(ImVec2(spot.x, spot.y - 78.0f * scale), ImGui::GetFontSize() * (1.8f + pop),
+			          heat, "x" + std::to_string(taps));
+		}
 		// One dot for each tap still to make.
 		// 每下敲擊一顆點。
 		for (int i = 0; i < core::Fork::TAPS; ++i) {
-			const ImVec2 dot(spot.x + (i - 1) * 24.0f * scale, spot.y + 68.0f * scale);
+			const float place = i - (core::Fork::TAPS - 1) * 0.5f;
+			const ImVec2 dot(spot.x + place * 22.0f * scale, spot.y + 68.0f * scale);
 			ImU32 color = IM_COL32(90, 86, 100, 230);
 			if (i < taps) {
 				color = heat;
@@ -709,7 +714,7 @@ void CombatView::drawRepair(const core::Game& game, const ImVec2& spot, float sc
 		list->PathLineTo(ImVec2(spot.x + 30.0f * scale, spot.y - 22.0f * scale));
 		list->PathStroke(done, 0, 10.0f * scale);
 	} else if (taps > 0 && age < 0.3f) {
-		drawBurst(spot, age / 0.3f, 60.0f + 30.0f * taps, heat, scale);
+		drawBurst(spot, age / 0.3f, 60.0f + 9.0f * taps, heat, scale);
 	}
 }
 
@@ -765,9 +770,9 @@ void CombatView::drawRails(const core::Game& game, Language language, float scal
 				key = "D";
 			}
 			const bool isFault = side == fork.faultSide();
-			const bool isChosen = side == fork.side();
-			// The chosen cap fills: green when it leads to the box, white when not.
-			// 選到的鍵整顆亮起：通往電箱為綠、空軌為白。
+			const bool isChosen = fork.isPicked() && side == fork.side();
+			// Nothing is lit until a key is pressed; then only that cap.
+			// 沒按之前都不亮；按哪邊就哪邊亮。
 			ImU32 ring = IM_COL32(150, 146, 162, 255);
 			if (isFault) {
 				ring = WARN_COLOR;
@@ -775,11 +780,8 @@ void CombatView::drawRails(const core::Game& game, Language language, float scal
 			ImU32 fill = KEY_DARK;
 			float grow = scale;
 			if (isChosen) {
-				fill = IM_COL32(232, 232, 238, 255);
-				if (isFault) {
-					fill = IM_COL32(80, 230, 120, 255);
-					ring = fill;
-				}
+				fill = IM_COL32(80, 230, 120, 255);
+				ring = fill;
 				grow = scale * 1.35f;
 			}
 			const ImVec2 spot(size.x * (0.5f + 0.22f * side), size.y * 0.76f);
