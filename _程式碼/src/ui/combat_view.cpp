@@ -13,6 +13,10 @@
 namespace ui {
 namespace {
 
+// Background of a key cap that is not lit.
+// 未亮起的按鍵底色。
+constexpr ImU32 KEY_DARK = IM_COL32(18, 16, 26, 215);
+
 const char* const ICON_RESTART = "\ue148";
 
 constexpr double NUMBER_SECONDS = 0.8;
@@ -621,9 +625,97 @@ void CombatView::drawBossBanner() {
 	list->AddRectFilled(ImVec2(0.0f, size.y - height), size, dark);
 }
 
+// A lightning bolt over the side that leads to the broken box.
+// 通往故障電箱那側的閃電。
+void CombatView::drawBolt(const ImVec2& spot, float size, ImU32 color) {
+	const ImVec2 shape[] = {{13, 2}, {3, 14}, {12, 14}, {11, 22}, {21, 10}, {12, 10}};
+	ImDrawList* list = ImGui::GetForegroundDrawList();
+	for (const ImVec2& point : shape) {
+		list->PathLineTo(
+		    ImVec2(spot.x + (point.x - 12.0f) * size, spot.y + (point.y - 12.0f) * size));
+	}
+	list->PathStroke(color, ImDrawFlags_Closed, 2.5f * size);
+}
+
+// Burst ring and sparks that fly out from a tap.
+// 敲擊時向外炸開的圓環與火花。
+void CombatView::drawBurst(const ImVec2& spot, float done, float reach, ImU32 color, float scale) {
+	ImDrawList* list = ImGui::GetForegroundDrawList();
+	const int alpha = static_cast<int>((1.0f - done) * 255.0f);
+	const ImU32 faded = (color & 0x00FFFFFF) | (static_cast<ImU32>(alpha) << 24);
+	const float radius = (30.0f + reach * done) * scale;
+	list->AddCircle(spot, radius, faded, 48, 8.0f * (1.0f - done) * scale + 1.0f);
+	for (int i = 0; i < 12; ++i) {
+		const float angle = i * 0.5235988f;
+		const ImVec2 way(std::cos(angle), std::sin(angle));
+		const ImVec2 near(spot.x + way.x * radius * 1.15f, spot.y + way.y * radius * 1.15f);
+		const ImVec2 far(spot.x + way.x * radius * 1.5f, spot.y + way.y * radius * 1.5f);
+		list->AddLine(near, far, faded, 4.0f * scale);
+	}
+}
+
+// The fuse box is mashed: the cap jumps, heats up and bursts, then ticks off.
+// 電箱連打：按鍵彈跳、越敲越熱、炸開，完成打勾。
+void CombatView::drawRepair(const core::Game& game, const ImVec2& spot, float scale) {
+	const double now = ImGui::GetTime();
+	const int taps = game.fork().tapCount();
+	if (taps > shownTaps) {
+		tapTime = now;
+	}
+	shownTaps = taps;
+	const float age = static_cast<float>(now - tapTime);
+	ImU32 heat = WARN_COLOR;
+	if (taps == 1) {
+		heat = IM_COL32(255, 145, 40, 255);
+	} else if (taps == 2) {
+		heat = IM_COL32(255, 80, 60, 255);
+	}
+	const ImU32 done = IM_COL32(80, 230, 120, 255);
+	const float left = game.repairPrompt();
+	if (left > 0.0f) {
+		const float pop = std::max(1.0f - age * 5.0f, 0.0f);
+		ImDrawList* list = ImGui::GetForegroundDrawList();
+		// Arrows squeeze inwards again and again: keep tapping.
+		// 箭頭反覆向內擠：快連打。
+		const float squeeze = static_cast<float>(std::fmod(now * 3.0, 1.0));
+		const float out = (92.0f - 24.0f * squeeze) * scale;
+		for (int way : {-1, 1}) {
+			const float tip = spot.x + way * out;
+			const float back = tip + way * 20.0f * scale;
+			list->AddTriangleFilled(ImVec2(tip, spot.y), ImVec2(back, spot.y - 16.0f * scale),
+			                        ImVec2(back, spot.y + 16.0f * scale), heat);
+		}
+		ImU32 fill = KEY_DARK;
+		if (pop > 0.0f) {
+			fill = heat;
+		}
+		drawKey(spot, "E", left, heat, fill, scale * (1.0f + 0.5f * pop));
+		// One dot for each tap still to make.
+		// 每下敲擊一顆點。
+		for (int i = 0; i < core::Fork::TAPS; ++i) {
+			const ImVec2 dot(spot.x + (i - 1) * 24.0f * scale, spot.y + 68.0f * scale);
+			ImU32 color = IM_COL32(90, 86, 100, 230);
+			if (i < taps) {
+				color = heat;
+			}
+			list->AddCircleFilled(dot, 8.0f * scale, color);
+		}
+	}
+	if (taps >= core::Fork::TAPS && age < 0.7f) {
+		drawBurst(spot, age / 0.7f, 200.0f, done, scale);
+		ImDrawList* list = ImGui::GetForegroundDrawList();
+		list->PathLineTo(ImVec2(spot.x - 28.0f * scale, spot.y));
+		list->PathLineTo(ImVec2(spot.x - 8.0f * scale, spot.y + 20.0f * scale));
+		list->PathLineTo(ImVec2(spot.x + 30.0f * scale, spot.y - 22.0f * scale));
+		list->PathStroke(done, 0, 10.0f * scale);
+	} else if (taps > 0 && age < 0.3f) {
+		drawBurst(spot, age / 0.3f, 60.0f + 30.0f * taps, heat, scale);
+	}
+}
+
 // A key cap inside a ring that empties as the time runs out.
 // 按鍵帽外圈隨時間縮短。
-void CombatView::drawKey(const ImVec2& spot, const char* key, float left, ImU32 color,
+void CombatView::drawKey(const ImVec2& spot, const char* key, float left, ImU32 color, ImU32 fill,
                          float scale) {
 	ImFont* font = ImGui::GetFont();
 	const float height = ImGui::GetFontSize() * 1.8f;
@@ -631,12 +723,18 @@ void CombatView::drawKey(const ImVec2& spot, const char* key, float left, ImU32 
 	const float half = 30.0f * scale;
 	const float wide = std::max(half, text.x * 0.5f + 14.0f * scale);
 	ImDrawList* list = ImGui::GetForegroundDrawList();
+	// Dark letters on a lit cap, white on a dark one.
+	// 亮底用深色字、暗底用白字。
+	ImU32 letter = IM_COL32(255, 255, 255, 255);
+	if (fill != KEY_DARK) {
+		letter = IM_COL32(18, 16, 26, 255);
+	}
 	const ImVec2 from(spot.x - wide, spot.y - half);
 	const ImVec2 to(spot.x + wide, spot.y + half);
-	list->AddRectFilled(from, to, IM_COL32(18, 16, 26, 215), 10.0f * scale);
+	list->AddRectFilled(from, to, fill, 10.0f * scale);
 	list->AddRect(from, to, color, 10.0f * scale, 0, 3.0f * scale);
-	list->AddText(font, height, ImVec2(spot.x - text.x * 0.5f, spot.y - text.y * 0.5f),
-	              IM_COL32(255, 255, 255, 255), key);
+	list->AddText(font, height, ImVec2(spot.x - text.x * 0.5f, spot.y - text.y * 0.5f), letter,
+	              key);
 	// The ring starts at the top and runs clockwise.
 	// 圓環從正上方順時針。
 	const float top = -1.5707963f;
@@ -651,26 +749,13 @@ void CombatView::drawRails(const core::Game& game, Language language, float scal
 	const ImVec2 middle(size.x * 0.5f, size.y * 0.76f);
 	const float jumping = game.jumpPrompt();
 	if (jumping > 0.0f) {
-		drawKey(middle, "SPACE", jumping, WARN_COLOR, scale);
+		drawKey(middle, "SPACE", jumping, WARN_COLOR, KEY_DARK, scale);
 	}
 	const float low = game.duckPrompt();
 	if (low > 0.0f) {
-		drawKey(middle, "C", low, WARN_COLOR, scale);
+		drawKey(middle, "C", low, WARN_COLOR, KEY_DARK, scale);
 	}
-	const float fixing = game.repairPrompt();
-	if (fixing > 0.0f) {
-		drawKey(middle, "E", fixing, WARN_COLOR, scale);
-		// One dot for each tap still to make.
-		// 每下敲擊一顆點。
-		for (int i = 0; i < core::Fork::TAPS; ++i) {
-			const ImVec2 dot(middle.x + (i - 1) * 22.0f * scale, middle.y + 68.0f * scale);
-			ImU32 color = IM_COL32(90, 86, 100, 230);
-			if (i < game.fork().tapCount()) {
-				color = WARN_COLOR;
-			}
-			ImGui::GetForegroundDrawList()->AddCircleFilled(dot, 7.0f * scale, color);
-		}
-	}
+	drawRepair(game, middle, scale);
 	const float choosing = game.forkPrompt();
 	if (choosing > 0.0f && choosing < 0.55f) {
 		const core::Fork& fork = game.fork();
@@ -679,18 +764,29 @@ void CombatView::drawRails(const core::Game& game, Language language, float scal
 			if (side == core::FORK_RIGHT) {
 				key = "D";
 			}
-			// Lit yellow on the side with the broken box; white ring on your choice.
-			// 故障那側亮黃色；目前選的那側較亮大。
-			ImU32 color = IM_COL32(150, 146, 162, 255);
-			if (side == fork.faultSide()) {
-				color = WARN_COLOR;
+			const bool isFault = side == fork.faultSide();
+			const bool isChosen = side == fork.side();
+			// The chosen cap fills: green when it leads to the box, white when not.
+			// 選到的鍵整顆亮起：通往電箱為綠、空軌為白。
+			ImU32 ring = IM_COL32(150, 146, 162, 255);
+			if (isFault) {
+				ring = WARN_COLOR;
 			}
+			ImU32 fill = KEY_DARK;
 			float grow = scale;
-			if (side == fork.side()) {
+			if (isChosen) {
+				fill = IM_COL32(232, 232, 238, 255);
+				if (isFault) {
+					fill = IM_COL32(80, 230, 120, 255);
+					ring = fill;
+				}
 				grow = scale * 1.35f;
 			}
 			const ImVec2 spot(size.x * (0.5f + 0.22f * side), size.y * 0.76f);
-			drawKey(spot, key, choosing / 0.55f, color, grow);
+			drawKey(spot, key, choosing / 0.55f, ring, fill, grow);
+			if (isFault) {
+				drawBolt(ImVec2(spot.x, spot.y - 72.0f * scale), 1.7f * scale, ring);
+			}
 		}
 	}
 	if (ImGui::GetTime() - railTime < 1.6) {

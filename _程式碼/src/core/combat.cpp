@@ -68,7 +68,17 @@ constexpr float POWER_DRAIN = 0.5f;
 constexpr float SEA_SPAWN_SECONDS = 3.5f;
 constexpr float CIRCLE_SECONDS = 4.0f;
 constexpr int CIRCLE_MOST = 3;
-constexpr float HUG_SECONDS = 15.0f;
+constexpr float HUG_SECONDS = 30.0f;
+// Most birds stay back and only swoop now and then; one in DIVER_EVERY comes in close.
+// 多數的鳥保持距離、偶爾俯衝；每 DIVER_EVERY 隻才有一隻衝到臉前。
+constexpr int DIVER_EVERY = 4;
+constexpr float STAND_OFF = 13.0f;
+constexpr float SWOOP_REACH = 7.0f;
+constexpr float SWOOP_AFTER = 5.0f;
+constexpr float SWOOP_REST = 5.0f;
+// A swoop hurts less than a bird that crashes into you, since it can come again.
+// 俯衝可以一再發生，傷害比直接撞上來得輕。
+constexpr float SWOOP_HURT = 0.5f;
 
 bool isSeaType(int type) {
 	return type == CRAB_TYPE || type == OCTOPUS_TYPE || type == SHARK_TYPE;
@@ -471,8 +481,41 @@ void Combat::moveBoss(Enemy& boss, float seconds, const Battlefield& field) {
 	}
 }
 
-void Combat::strike(const Enemy& enemy, bool isTower, const glm::vec3& spot) {
-	const float damage = types[enemy.type].damage;
+void Combat::moveSkirmisher(Enemy& bird, float seconds, const Battlefield& field) {
+	bird.position += field.heroMoved;
+	const glm::vec3 to = field.hero - bird.position;
+	const float distance = std::max(glm::length(to), 0.001f);
+	const float speed = types[bird.type].speed * (1.0f + 0.08f * (current - 1));
+	const glm::vec3 step = to / distance * speed * seconds;
+	// Wind-up counts the wait; past the limit it swoops, hits and backs off.
+	// 蓄力值計等待時間；到點俯衝、打一下、退開。
+	bird.windUp += seconds;
+	if (bird.windUp > SWOOP_AFTER) {
+		bird.position += step * 1.5f;
+		if (distance <= SWOOP_REACH) {
+			strike(bird, false, field.hero, SWOOP_HURT);
+			bird.windUp = -SWOOP_REST;
+		}
+		return;
+	}
+	if (distance > STAND_OFF + 1.0f) {
+		// Still on the way: the countdown has not started.
+		// 還在路上，先不倒數。
+		bird.position += step;
+		bird.windUp = std::min(bird.windUp, 0.0f);
+	} else if (distance < STAND_OFF - 1.0f) {
+		bird.position -= step;
+	}
+	// Drift sideways so it is a moving target rather than a wall in your face.
+	// 橫向飄移，是移動靶而不是擋在臉前。
+	const glm::vec3 side = glm::cross(to / distance, glm::vec3(0.0f, 1.0f, 0.0f));
+	bird.position += side * std::cos(bird.age * 1.3f + bird.id) * 5.0f * seconds;
+	const float height = field.hero.y + 3.0f - bird.position.y;
+	bird.position.y += height * std::min(seconds, 1.0f);
+}
+
+void Combat::strike(const Enemy& enemy, bool isTower, const glm::vec3& spot, float strength) {
+	const float damage = types[enemy.type].damage * strength;
 	CombatEventKind kind = CombatEventKind::HeroHit;
 	if (isTower) {
 		kind = CombatEventKind::TowerHit;
@@ -510,7 +553,7 @@ void Combat::moveCircler(Enemy& bird, float seconds, const Battlefield& field) {
 	if (!bird.isTowerHunter) {
 		bird.position += field.heroMoved;
 		centre = field.hero;
-		room = HERO_REACH;
+		room = SWOOP_REACH;
 	}
 	const glm::vec3 offset = bird.position - centre;
 	const float speed = types[bird.type].speed;
@@ -660,6 +703,13 @@ void Combat::moveEnemies(float seconds, const Battlefield& shared) {
 		}
 		if (enemy.type == CIRCLER_TYPE) {
 			moveCircler(enemy, seconds, field);
+			keepOutOfTower(enemy);
+			alive.push_back(enemy);
+			tagHurt(before, seat);
+			continue;
+		}
+		if (!enemy.isTowerHunter && enemy.id % DIVER_EVERY != 0) {
+			moveSkirmisher(enemy, seconds, field);
 			keepOutOfTower(enemy);
 			alive.push_back(enemy);
 			tagHurt(before, seat);

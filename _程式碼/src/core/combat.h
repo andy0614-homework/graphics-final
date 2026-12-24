@@ -244,6 +244,7 @@ private:
 	// 燈塔上方常駐禿鷹，黏臉怪最多一隻。
 	void spawnRegulars(float seconds, const Battlefield& field);
 	void moveEnemies(float seconds, const Battlefield& field);
+	void moveSkirmisher(Enemy& bird, float seconds, const Battlefield& field);
 	// The same field as seen by whoever this enemy is after.
 	// 以這隻敵人盯上的玩家為主角的戰場。
 	static Battlefield viewFor(const Enemy& enemy, const Battlefield& field);
@@ -257,7 +258,7 @@ private:
 	void moveCircler(Enemy& bird, float seconds, const Battlefield& field);
 	// Damage the hero or the tower and tell the UI.
 	// 對主角或燈塔造成傷害並通知 UI。
-	void strike(const Enemy& enemy, bool isTower, const glm::vec3& spot);
+	void strike(const Enemy& enemy, bool isTower, const glm::vec3& spot, float strength = 1.0f);
 	void spawnSeaCreature(const Battlefield& field);
 	// Crawl to a person and bite until shot.
 	// 爬向遊客，不打掉就一直咬。
