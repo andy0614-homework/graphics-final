@@ -45,6 +45,17 @@ constexpr int BOSS_TYPE = 5;
 constexpr int CRAB_TYPE = 6;
 constexpr int OCTOPUS_TYPE = 7;
 
+// The lighthouse stands here and blocks both bullets and enemies.
+// 燈塔的位置；子彈與敵人都穿不過去。
+constexpr float LIGHTHOUSE_X = -4.0f;
+constexpr float LIGHTHOUSE_Z = -34.0f;
+constexpr float LIGHTHOUSE_RADIUS = 3.3f;
+constexpr float LIGHTHOUSE_TOP = 29.0f;
+
+// How far a ray travels before it meets the tower; reach when it misses.
+// 射線碰到燈塔前走多遠；沒碰到回傳 reach。
+float lighthouseDistance(const glm::vec3& origin, const glm::vec3& ray, float reach);
+
 // People on the lighthouse beach.
 // 燈塔沙灘上的遊客。
 constexpr int BEACH_PEOPLE = 6;
@@ -198,6 +209,9 @@ private:
 	void spawnEnemies(float seconds, const Battlefield& field);
 	void spawn(const Battlefield& field, bool isTowerHunter);
 	void moveEnemies(float seconds, const Battlefield& field);
+	// Keep a flier outside the tower walls.
+	// 把飛行物擋在塔身外面。
+	void keepOutOfTower(Enemy& enemy) const;
 	void spawnBoss(const Battlefield& field);
 	void spawnSeaCreature(const Battlefield& field);
 	// Crawl to a person and bite until shot.

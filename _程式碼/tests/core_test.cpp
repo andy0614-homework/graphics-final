@@ -319,6 +319,18 @@ void testBeam() {
 	}
 }
 
+// The tower stops a shot aimed through it, and only then.
+// 穿過燈塔的射線會被擋下，沒穿過則不受影響。
+void testLighthouse() {
+	const glm::vec3 eye(core::LIGHTHOUSE_X - 20.0f, 10.0f, core::LIGHTHOUSE_Z);
+	const float through = core::lighthouseDistance(eye, {1.0f, 0.0f, 0.0f}, 100.0f);
+	expect(through < 20.0f && through > 15.0f, "the tower wall stops the ray");
+	expect(core::lighthouseDistance(eye, {0.0f, 0.0f, 1.0f}, 100.0f) == 100.0f, "a miss passes");
+	const glm::vec3 high(eye.x, core::LIGHTHOUSE_TOP + 5.0f, eye.z);
+	expect(core::lighthouseDistance(high, {1.0f, 0.0f, 0.0f}, 100.0f) == 100.0f,
+	       "shots clear the roof");
+}
+
 // Forks appear, can be switched, and pay for the branch taken.
 // 岔路會出現、可扳道，走完依支線給獎勵。
 void testFork() {
@@ -383,6 +395,7 @@ void testLan() {
 int main() {
 	testLan();
 	testFork();
+	testLighthouse();
 	testBeam();
 	testJumps();
 	testTrackEditing();

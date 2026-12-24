@@ -3,6 +3,8 @@
 // 程式生成的低多邊形場景。
 #include "render/scene.h"
 
+#include "core/combat.h"
+
 #include <cmath>
 #include <glm/gtc/constants.hpp>
 
@@ -234,7 +236,7 @@ void buildScenery(Mesh& mesh) {
 		decorateIsland(mesh, village[i], radius[i], peak);
 	}
 
-	const glm::vec3 cape(-4.0f, 0.0f, -34.0f);
+	const glm::vec3 cape(core::LIGHTHOUSE_X, 0.0f, core::LIGHTHOUSE_Z);
 	addIsland(mesh, cape, 13.0f, 3.0f);
 	addLighthouse(mesh, glm::vec3(cape.x, 3.0f, cape.z));
 

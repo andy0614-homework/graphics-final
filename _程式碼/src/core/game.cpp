@@ -31,7 +31,7 @@ constexpr float DEFEND_SPEED = 3.5f;
 // Top speed while aiming with motion comfort on.
 // 防暈開啟時，射擊中的最高車速。
 constexpr float AIMING_SPEED = 8.0f;
-const glm::vec3 TOWER_TARGET(-4.0f, 20.0f, -34.0f);
+const glm::vec3 TOWER_TARGET(LIGHTHOUSE_X, 20.0f, LIGHTHOUSE_Z);
 constexpr float REFERENCE_SPEED = 11.0f;
 constexpr float SOFT_GRAVITY = 6.0f;
 constexpr float SOFT_ACCELERATION = 4.5f;

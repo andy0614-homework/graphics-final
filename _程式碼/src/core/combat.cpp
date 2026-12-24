@@ -25,7 +25,7 @@ constexpr float DEFEND_DISTANCE = 45.0f;
 // Enemies strike from arm's length so they never fill the screen.
 // 敵人在一段距離外攻擊，不會糊住整個畫面。
 constexpr float HERO_REACH = 4.5f;
-constexpr float TOWER_REACH = 3.5f;
+constexpr float TOWER_REACH = 0.8f;
 constexpr float CRITICAL_BONUS = 2.0f;
 constexpr float MELEE_CONE = 0.55f;
 // The boss keeps this distance and rests between blows.
@@ -82,6 +82,38 @@ EnemyType readEnemy(const Json& item, const EnemyType& base) {
 }
 
 }  // namespace
+
+float lighthouseDistance(const glm::vec3& origin, const glm::vec3& ray, float reach) {
+	// Cut the ray with a circle on the ground plane, then check the height.
+	// 在地面投影上與圓求交，再檢查高度。
+	const float x = origin.x - LIGHTHOUSE_X;
+	const float z = origin.z - LIGHTHOUSE_Z;
+	const float a = ray.x * ray.x + ray.z * ray.z;
+	const float b = 2.0f * (x * ray.x + z * ray.z);
+	const float c = x * x + z * z - LIGHTHOUSE_RADIUS * LIGHTHOUSE_RADIUS;
+	const float under = b * b - 4.0f * a * c;
+	if (a < 0.000001f || under < 0.0f) {
+		return reach;
+	}
+	const float along = (-b - std::sqrt(under)) / (2.0f * a);
+	const float height = origin.y + ray.y * along;
+	if (along < 0.0f || along > reach || height < 0.0f || height > LIGHTHOUSE_TOP) {
+		return reach;
+	}
+	return along;
+}
+
+void Combat::keepOutOfTower(Enemy& enemy) const {
+	const float room = LIGHTHOUSE_RADIUS + types[enemy.type].radius * 0.5f;
+	const float x = enemy.position.x - LIGHTHOUSE_X;
+	const float z = enemy.position.z - LIGHTHOUSE_Z;
+	const float flat = std::sqrt(x * x + z * z);
+	if (flat >= room || flat < 0.001f || enemy.position.y > LIGHTHOUSE_TOP) {
+		return;
+	}
+	enemy.position.x = LIGHTHOUSE_X + x / flat * room;
+	enemy.position.z = LIGHTHOUSE_Z + z / flat * room;
+}
 
 glm::vec3 beachSpot(const glm::vec3& tower, int index) {
 	const float angle = 6.2831853f * index / BEACH_PEOPLE + 0.3f;
@@ -443,7 +475,15 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 			reach = HERO_REACH;
 		}
 		const glm::vec3 toGoal = goal - enemy.position;
-		if (glm::length(toGoal) < reach) {
+		bool isThere = glm::length(toGoal) < reach;
+		if (enemy.isTowerHunter) {
+			// Tower hunters strike the wall, not the middle of the tower.
+			// 攻塔的敵人打在塔壁上，不是塔心。
+			const float wall = LIGHTHOUSE_RADIUS + type.radius * 0.5f + TOWER_REACH;
+			const bool isAgainst = glm::length(glm::vec2(toGoal.x, toGoal.z)) < wall;
+			isThere = isAgainst && std::abs(toGoal.y) < 4.0f;
+		}
+		if (isThere) {
 			enemy.windUp += seconds;
 			if (enemy.windUp < ATTACK_WINDUP) {
 				alive.push_back(enemy);
@@ -469,6 +509,7 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 			const glm::vec3 side = glm::cross(glm::normalize(toGoal), glm::vec3(0.0f, 1.0f, 0.0f));
 			enemy.position += side * std::cos(enemy.age * 2.6f) * 11.0f * seconds;
 		}
+		keepOutOfTower(enemy);
 		alive.push_back(enemy);
 	}
 	flock = alive;
@@ -541,6 +582,13 @@ void Combat::resolveShot(int index, const glm::vec3& origin, const glm::vec3& ra
 				distance = glm::length(to);
 			}
 		}
+	}
+	// The tower is solid: nothing behind it can be hit.
+	// 燈塔是實體：塔後面的打不到。
+	const float wall = lighthouseDistance(origin, ray, distance);
+	if (wall < distance) {
+		distance = wall;
+		target = -1;
 	}
 	const glm::vec3 spot = origin + ray * distance;
 	events.push_back({CombatEventKind::Shot, spot, origin, index, 0.0f, false});
