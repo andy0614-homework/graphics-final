@@ -291,7 +291,33 @@ void buildBeacon(Mesh& lantern, Mesh& beams) {
 	}
 }
 
-void buildTrack(Mesh& mesh, const core::Track& track, float blownStart, float blownEnd) {
+namespace {
+
+// Rails of one branch; the risky one has its middle missing.
+// 一條支線的鐵軌；危險的那條中段缺軌。
+void buildBranch(Mesh& mesh, const core::Track& track, const core::Fork& fork, int branch) {
+	const float spacing = 1.2f;
+	const int pieces = static_cast<int>(core::Fork::LENGTH / spacing);
+	for (int i = -1; i <= pieces; ++i) {
+		const float near = fork.start() + spacing * i;
+		const float far = near + spacing;
+		const float middle = spacing * (i + 0.5f) + fork.start();
+		const bool isMissing = branch == fork.riskSide() && middle - fork.start() >= 20.0f &&
+		                       middle - fork.start() < 28.0f;
+		core::Frame from = track.frameAt(track.parameterAt(near));
+		core::Frame to = track.frameAt(track.parameterAt(far));
+		fork.shift(from, near, branch);
+		fork.shift(to, far, branch);
+		if (!isMissing) {
+			addTrackPiece(mesh, from, to, i);
+		}
+	}
+}
+
+}  // namespace
+
+void buildTrack(Mesh& mesh, const core::Track& track, float blownStart, float blownEnd,
+                const core::Fork& fork) {
 	const float spacing = 1.2f;
 	const int pieces = static_cast<int>(track.length() / spacing);
 	const float step = track.length() / pieces;
@@ -306,15 +332,38 @@ void buildTrack(Mesh& mesh, const core::Track& track, float blownStart, float bl
 	for (int i = 0; i < pieces; ++i) {
 		const core::Frame from = track.frameAt(track.parameterAt(step * i));
 		const bool isGap = isMissing(step * (i + 0.5f));
-		if (isGap != wasGap) {
+		const bool isForked = fork.covers(step * (i + 0.5f));
+		if (isGap != wasGap && !isForked) {
 			addBrokenEnd(mesh, from);
 		}
-		wasGap = isGap;
-		if (!isGap) {
+		wasGap = isGap && !isForked;
+		if (!isGap && !isForked) {
 			const core::Frame to = track.frameAt(track.parameterAt(step * (i + 1)));
 			addTrackPiece(mesh, from, to, i);
 		}
 	}
+	if (fork.isActive()) {
+		buildBranch(mesh, track, fork, core::FORK_LEFT);
+		buildBranch(mesh, track, fork, core::FORK_RIGHT);
+	}
+}
+
+void buildForkSign(Mesh& mesh, bool isRisky) {
+	const glm::vec4 white(0.96f, 0.95f, 0.9f, 0.3f);
+	glm::vec4 panel(0.16f, 0.66f, 0.32f, 0.3f);
+	if (isRisky) {
+		panel = glm::vec4(0.94f, 0.45f, 0.1f, 0.3f);
+	}
+	mesh.addBlock({0.0f, 0.7f, 0.0f}, {0.2f, 2.2f, 0.2f}, glm::vec4(0.3f, 0.2f, 0.14f, 0.0f));
+	mesh.addBlock({0.0f, 2.3f, 0.0f}, {1.8f, 1.3f, 0.15f}, panel);
+	if (isRisky) {
+		for (float y : {2.05f, 2.55f}) {
+			mesh.addBlock({0.0f, y, 0.0f}, {1.3f, 0.22f, 0.22f}, white);
+		}
+		return;
+	}
+	mesh.addBlock({0.0f, 2.3f, 0.0f}, {1.0f, 0.3f, 0.22f}, white);
+	mesh.addBlock({0.0f, 2.3f, 0.0f}, {0.3f, 1.0f, 0.22f}, white);
 }
 
 void buildBeam(Mesh& mesh) {

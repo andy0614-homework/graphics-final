@@ -478,6 +478,21 @@ void CombatView::add(const std::vector<core::CombatEvent>& events) {
 			railTime = now;
 			continue;
 		}
+		if (event.kind == core::CombatEventKind::ForkAhead) {
+			railText = Text::ForkAhead;
+			railTime = now;
+			continue;
+		}
+		if (event.kind == core::CombatEventKind::Supply) {
+			railText = Text::Supplied;
+			railTime = now;
+			continue;
+		}
+		if (event.kind == core::CombatEventKind::Repair) {
+			railText = Text::Repaired;
+			railTime = now;
+			continue;
+		}
 		if (event.kind == core::CombatEventKind::PersonHit) {
 			beachTime = now;
 			continue;
@@ -634,6 +649,32 @@ void CombatView::drawRails(const core::Game& game, Language language, float scal
 		          translate(Text::DuckPrompt, language));
 		drawHealthBar(ImVec2(spot.x, spot.y + 34.0f * scale), 260.0f * scale, low, WARN_COLOR,
 		              scale);
+	}
+	const float choosing = game.forkPrompt();
+	if (choosing > 0.0f) {
+		// Each choice sits on its own side; the chosen one is large and lit.
+		// 兩個選項各在一側，選中的放大並上色。
+		const core::Fork& fork = game.fork();
+		for (int side : {core::FORK_LEFT, core::FORK_RIGHT}) {
+			Text text = Text::ForkSupply;
+			if (side == fork.riskSide()) {
+				text = Text::ForkRepair;
+			}
+			std::string label = std::string("A  ") + translate(text, language);
+			if (side == core::FORK_RIGHT) {
+				label = std::string(translate(text, language)) + "  D";
+			}
+			float grow = 1.3f;
+			ImU32 color = IM_COL32(190, 186, 200, 255);
+			if (side == fork.side()) {
+				grow = 2.1f;
+				color = WARN_COLOR;
+			}
+			const ImVec2 spot(size.x * (0.5f + 0.3f * side), size.y * 0.66f);
+			drawLabel(spot, ImGui::GetFontSize() * grow, color, label);
+		}
+		drawHealthBar(ImVec2(size.x * 0.5f, size.y * 0.66f + 40.0f * scale), 200.0f * scale,
+		              choosing, WARN_COLOR, scale);
 	}
 	if (ImGui::GetTime() - railTime < 1.6) {
 		drawLabel(ImVec2(size.x * 0.5f, size.y * 0.37f), ImGui::GetFontSize() * 1.8f, WARN_COLOR,

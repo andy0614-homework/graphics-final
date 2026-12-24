@@ -53,6 +53,19 @@ void Jumps::reset(const Track& track) {
 	++changes;
 }
 
+void Jumps::hold(bool isOn) {
+	isHeld = isOn;
+}
+
+bool Jumps::isEmpty() const {
+	return blown.start < 0.0f && beam < 0.0f;
+}
+
+void Jumps::breakAt(float start, float end) {
+	blown = {start, end};
+	++changes;
+}
+
 float Jumps::ahead(float from, float to) const {
 	const float gap = std::fmod(to - from, length);
 	if (gap < 0.0f) {
@@ -180,7 +193,7 @@ JumpResult Jumps::updateBeam(float seconds, float moved, float distance, float s
 	// Never on top of a blown stretch.
 	// 不放在被炸的路段上。
 	const bool isClear = blown.start < 0.0f || ahead(blown.start, start) > 30.0f;
-	if (beamWait > 0.0f || speed <= 2.0f || !isClear || !isFlat(start, 0.0f, track)) {
+	if (isHeld || beamWait > 0.0f || speed <= 2.0f || !isClear || !isFlat(start, 0.0f, track)) {
 		return JumpResult::None;
 	}
 	beam = start;
@@ -221,7 +234,7 @@ JumpResult Jumps::update(float seconds, float distance, float speed, const Track
 		return result;
 	}
 	blowWait -= seconds;
-	if (blowWait <= 0.0f && speed > 2.0f && result == JumpResult::None &&
+	if (!isHeld && blowWait <= 0.0f && speed > 2.0f && result == JumpResult::None &&
 	    blow(distance, speed, track)) {
 		blowWait = BLOW_SECONDS;
 		return JumpResult::Exploded;

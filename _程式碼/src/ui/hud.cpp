@@ -102,6 +102,14 @@ void Hud::apply(Action action, core::Game& game, Camera& camera) {
 		audio.toggleMute();
 		return;
 	}
+	if (action == Action::SwitchLeft) {
+		game.handleRequest("POST", "/combat/left", "");
+		return;
+	}
+	if (action == Action::SwitchRight) {
+		game.handleRequest("POST", "/combat/right", "");
+		return;
+	}
 	if (action == Action::ReleaseCursor) {
 		shooter.toggleRelease();
 		return;

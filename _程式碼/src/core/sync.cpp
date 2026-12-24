@@ -51,7 +51,7 @@ void Game::startHosting() {
 	playMode = GameMode::Shooting;
 	isRunning = true;
 	fight.reset();
-	rails.reset(coaster);
+	resetRails();
 }
 
 void Game::startGuest() {
@@ -71,7 +71,7 @@ void Game::leaveNetwork() {
 	outbox.clear();
 	fight.isMirror = false;
 	fight.reset();
-	rails.reset(coaster);
+	resetRails();
 }
 
 std::vector<std::string> Game::takeGuestActions() {
@@ -90,6 +90,14 @@ bool Game::applyGuestAction(const std::string& text) {
 		}
 		if (name == "duck") {
 			rails.duck();
+			return true;
+		}
+		if (name == "left" || name == "right") {
+			int side = FORK_LEFT;
+			if (name == "right") {
+				side = FORK_RIGHT;
+			}
+			throwSwitch(side);
 			return true;
 		}
 		if (name != "fire" || !isRunning) {
@@ -146,6 +154,7 @@ std::string Game::exportSnapshot() {
 	    {"beach", fight.beach},
 	    {"enemies", enemies},
 	    {"events", events},
+	    {"fork", {split.begin, split.risk, split.chosen, split.isLocked}},
 	    {"rails",
 		 {rails.blown.start, rails.blown.end, rails.jump.start, rails.jump.end, rails.beam,
 		  rails.ducking, rails.isArmed}},
@@ -162,7 +171,7 @@ bool Game::importSnapshot(const std::string& text) {
 		}
 		const std::string loop = state.at("track").get<std::string>();
 		if (loop != coaster.toText() && coaster.fromText(loop)) {
-			rails.reset(coaster);
+			resetRails();
 		}
 		const Json& train = state.at("train");
 		distance = std::fmod(std::fabs(train.at(0).get<float>()), coaster.length());
@@ -208,7 +217,7 @@ bool Game::importSnapshot(const std::string& text) {
 			const int type = item.at(3).get<int>();
 			// Hit and kill events name an enemy type; reject unknown ones.
 			// 命中與擊落事件帶敵人種類，未知的丟掉。
-			if (kind < 0 || kind > static_cast<int>(CombatEventKind::Ducked) || type < 0) {
+			if (kind < 0 || kind > static_cast<int>(CombatEventKind::Repair) || type < 0) {
 				continue;
 			}
 			const bool isEnemyEvent = kind == static_cast<int>(CombatEventKind::Hit) ||
@@ -220,6 +229,16 @@ bool Game::importSnapshot(const std::string& text) {
 			                        toPoint(item.at(2)), type, item.at(4).get<float>(),
 			                        item.at(5).get<bool>()});
 		}
+
+		const Json& fork = state.at("fork");
+		const float forkStart = fork.at(0).get<float>();
+		if (forkStart != split.begin) {
+			++split.changes;
+		}
+		split.begin = forkStart;
+		split.risk = fork.at(1).get<int>();
+		split.chosen = fork.at(2).get<int>();
+		split.isLocked = fork.at(3).get<bool>();
 
 		const Json& rail = state.at("rails");
 		const float blownStart = rail.at(0).get<float>();

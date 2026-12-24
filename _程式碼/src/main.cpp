@@ -101,6 +101,8 @@ const KeyBinding KEY_MAP[] = {
     {GLFW_KEY_V, ui::Action::NextStyle},      {GLFW_KEY_ENTER, ui::Action::Interact},
     {GLFW_KEY_M, ui::Action::NextMode},       {GLFW_KEY_ESCAPE, ui::Action::ReleaseCursor},
     {GLFW_KEY_Q, ui::Action::LastWeapon},     {GLFW_KEY_S, ui::Action::Duck},
+    {GLFW_KEY_A, ui::Action::SwitchLeft},     {GLFW_KEY_D, ui::Action::SwitchRight},
+    {GLFW_KEY_LEFT, ui::Action::SwitchLeft},  {GLFW_KEY_RIGHT, ui::Action::SwitchRight},
     {GLFW_KEY_R, ui::Action::Reload},         {GLFW_KEY_N, ui::Action::ToggleMute},
 };
 

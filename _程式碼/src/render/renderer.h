@@ -93,6 +93,8 @@ private:
 	Mesh scenery;
 	Mesh rails;
 	Mesh lowBeam;
+	Mesh supplySign;
+	Mesh repairSign;
 	int railsRevision = 0;
 	Mesh cars[3];
 	Mesh hero;

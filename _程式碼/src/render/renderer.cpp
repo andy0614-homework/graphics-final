@@ -174,6 +174,10 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 	hero.upload();
 	buildBeam(lowBeam);
 	lowBeam.upload();
+	buildForkSign(supplySign, false);
+	supplySign.upload();
+	buildForkSign(repairSign, true);
+	repairSign.upload();
 	for (int i = 0; i < CREATURE_COUNT; ++i) {
 		buildCreature(i, bodies[i], parts[i]);
 		bodies[i].upload();
@@ -212,8 +216,11 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 
 void Renderer::rebuildTrack(const core::Game& game) {
 	rails.clear();
-	buildTrack(rails, game.track(), game.jumps().blownStart(), game.jumps().blownEnd());
-	railsRevision = game.jumps().revision();
+	buildTrack(rails, game.track(), game.jumps().blownStart(), game.jumps().blownEnd(),
+	           game.fork());
+	// Both counters only grow, so their sum changes with either.
+	// 兩個計數只增不減，任一改變總和就改變。
+	railsRevision = game.jumps().revision() + game.fork().revision();
 	rails.upload();
 }
 
@@ -270,6 +277,23 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 	rails.draw();
 	for (int layer = 0; layer < game.quality().detailLayers; ++layer) {
 		details[layer].draw();
+	}
+
+	const core::Fork& fork = game.fork();
+	if (game.mode() == core::GameMode::Shooting && fork.isActive()) {
+		const core::Track& loop = game.track();
+		const float place = fork.start() + 6.0f;
+		const core::Frame frame = loop.frameAt(loop.parameterAt(place));
+		for (int side : {core::FORK_LEFT, core::FORK_RIGHT}) {
+			core::Frame spot = frame;
+			spot.position += spot.right * (3.6f * side);
+			sceneShader.set("uModel", carMatrix(spot));
+			if (side == fork.riskSide()) {
+				repairSign.draw();
+				continue;
+			}
+			supplySign.draw();
+		}
 	}
 
 	const float beamPlace = game.jumps().beamAt();
@@ -570,7 +594,7 @@ void Renderer::drawPost(int width, int height, int blurPasses) {
 
 void Renderer::draw(const core::Game& game, const View& view, int width, int height, float time,
                     bool isPointsVisible) {
-	if (railsRevision != game.jumps().revision()) {
+	if (railsRevision != game.jumps().revision() + game.fork().revision()) {
 		rebuildTrack(game);
 	}
 	const core::QualitySettings quality = game.quality();

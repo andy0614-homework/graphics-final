@@ -46,6 +46,10 @@ constexpr float COMBO_SECONDS = 6.0f;
 constexpr int COMBO_REWARD_EVERY = 10;
 constexpr float COMBO_HEAL = 15.0f;
 constexpr float MISS_DAMAGE = 12.0f;
+// Rewards at the end of a fork.
+// 岔路終點的獎勵。
+constexpr float SUPPLY_HEAL = 20.0f;
+constexpr float REPAIR_HEAL = 25.0f;
 constexpr float SEA_SPAWN_SECONDS = 5.0f;
 
 bool isSeaType(int type) {
@@ -643,7 +647,11 @@ int Combat::combo() const {
 
 void Combat::addRailEvent(CombatEventKind kind, const glm::vec3& spot) {
 	events.push_back({kind, spot, spot, 0, 0.0f, false});
-	if (kind == CombatEventKind::JumpGood) {
+	if (kind == CombatEventKind::Supply) {
+		hero = std::min(hero + SUPPLY_HEAL, heroMax);
+	} else if (kind == CombatEventKind::Repair) {
+		tower = std::min(tower + REPAIR_HEAL, towerMax);
+	} else if (kind == CombatEventKind::JumpGood) {
 		addCombo(3);
 	} else if (kind == CombatEventKind::Ducked) {
 		addCombo(3);

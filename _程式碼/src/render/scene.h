@@ -3,6 +3,7 @@
 // 程式生成模型：島嶼、燈塔、軌道與車廂。
 #pragma once
 
+#include "core/fork.h"
 #include "core/track.h"
 #include "render/mesh.h"
 
@@ -28,7 +29,14 @@ void buildBeacon(Mesh& lantern, Mesh& beams);
 // 沿曲線的鐵軌、枕木與支架。
 // Pieces between blownStart and blownEnd are left out (negative: none).
 // blownStart 到 blownEnd 之間不鋪軌（負值代表沒有）。
-void buildTrack(Mesh& mesh, const core::Track& track, float blownStart, float blownEnd);
+// The split stretch of a fork is replaced by its two branches.
+// 岔路路段改畫成兩條支線。
+void buildTrack(Mesh& mesh, const core::Track& track, float blownStart, float blownEnd,
+                const core::Fork& fork);
+
+// Sign beside one branch: green cross for supplies, orange bars for the risky repair.
+// 支線旁的指示牌：綠底十字是補給，橘底橫條是危險的修塔。
+void buildForkSign(Mesh& mesh, bool isRisky);
 
 // A low wooden beam on two posts, centred on the rail origin.
 // 兩根柱子撐著的低木樑，以軌道原點為中心。

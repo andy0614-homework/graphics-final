@@ -28,6 +28,16 @@ public:
 	// 玩家按下跳躍鍵；成功起跳回傳 true。
 	bool press(float distance, float speed);
 
+	// Stop new explosions and beams while a fork is on the way.
+	// 岔路將到時不再產生爆炸與橫樑。
+	void hold(bool isOn);
+	// True when nothing blown or hanging is on the rails.
+	// 軌道上沒有炸斷段與橫樑。
+	bool isEmpty() const;
+	// Break the rails here, used by the risky branch of a fork.
+	// 在此處斷軌，供岔路的危險支線使用。
+	void breakAt(float start, float end);
+
 	// Time left to press, 1 down to 0; 0 when nothing is near.
 	// 剩餘按鍵時間 1 到 0；附近沒有斷軌時為 0。
 	float prompt(float distance, float speed) const;
@@ -83,6 +93,7 @@ private:
 	float beamWait = 16.0f;
 	float ducking = 0.0f;
 	int changes = 0;
+	bool isHeld = false;
 };
 
 }  // namespace core

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "core/combat.h"
+#include "core/fork.h"
 #include "core/jumps.h"
 #include "core/quality.h"
 #include "core/story.h"
@@ -105,6 +106,8 @@ public:
 	float jumpPrompt() const;
 	float duckPrompt() const;
 	const Jumps& jumps() const;
+	const Fork& fork() const;
+	float forkPrompt() const;
 
 	// Multiplayer, see core/sync.cpp.
 	// 多人連線，實作在 core/sync.cpp。
@@ -150,6 +153,9 @@ private:
 	void updateGuestTrain(float seconds);
 	void rememberEvents(const std::vector<CombatEvent>& events);
 	Response pressJump();
+	Response throwSwitch(int side);
+	void updateFork(float seconds);
+	void resetRails();
 
 	// Slow down near lamps and stop while people talk.
 	// 靠近燈時減速，對話時停車。
@@ -161,6 +167,7 @@ private:
 	Story tale;
 	Combat fight;
 	Jumps rails;
+	Fork split;
 	std::vector<CombatEvent> pending;
 	std::vector<std::string> outbox;
 	NetRole netRole = NetRole::Alone;

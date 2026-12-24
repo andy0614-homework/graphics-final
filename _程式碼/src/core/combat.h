@@ -86,7 +86,10 @@ enum class CombatEventKind {
 	JumpMiss,
 	Combo,
 	Beam,
-	Ducked
+	Ducked,
+	ForkAhead,
+	Supply,
+	Repair
 };
 
 // Something that just happened, for effects and on-screen text.

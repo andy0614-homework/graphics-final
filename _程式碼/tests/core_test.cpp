@@ -319,6 +319,39 @@ void testBeam() {
 	}
 }
 
+// Forks appear, can be switched, and pay for the branch taken.
+// 岔路會出現、可扳道，走完依支線給獎勵。
+void testFork() {
+	core::Track track;
+	track.randomize(7);
+	core::Fork fork;
+	fork.reset(track);
+	int supplied = 0;
+	int repaired = 0;
+	int entered = 0;
+	float distance = 0.0f;
+	for (int i = 0; i < 60 * 300; ++i) {
+		distance = std::fmod(distance + 10.0f / 60.0f, track.length());
+		const core::ForkResult result = fork.update(1.0f / 60.0f, distance, 10.0f, true, track);
+		if (result == core::ForkResult::Ahead) {
+			// Take the risky side every other time.
+			// 每隔一次走危險側。
+			int side = fork.riskSide();
+			if (entered % 2 == 0) {
+				side = -side;
+			}
+			expect(fork.choose(side), "switch can be thrown ahead of the fork");
+		}
+		if (result == core::ForkResult::Entered) {
+			++entered;
+			expect(!fork.choose(core::FORK_RIGHT), "switch locks at the fork");
+		}
+		supplied += result == core::ForkResult::Supplied;
+		repaired += result == core::ForkResult::Repaired;
+	}
+	expect(supplied > 0 && repaired > 0, "both branches pay out");
+}
+
 // Host and friend on this computer: the friend sees the same fight.
 // 本機開房加入：朋友看到同一場戰鬥。
 void testLan() {
@@ -349,6 +382,7 @@ void testLan() {
 
 int main() {
 	testLan();
+	testFork();
 	testBeam();
 	testJumps();
 	testTrackEditing();

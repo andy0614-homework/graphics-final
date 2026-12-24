@@ -92,6 +92,11 @@ const Entry ENTRIES[static_cast<int>(Text::Count)] = {
     {"摔到了！", "Crashed!"},
     {"前方鐵軌被炸斷！", "The rails ahead are blown!"},
     {"連擊", "COMBO"},
+    {"補給：主角回血", "Supplies: heal the hero"},
+    {"修燈塔（斷軌要跳）", "Fix the lighthouse (jump the gap)"},
+    {"前方岔路！A 左 D 右", "Fork ahead! A left, D right"},
+    {"拿到補給", "Supplies taken"},
+    {"燈塔修好了", "Lighthouse repaired"},
 };
 
 }  // namespace

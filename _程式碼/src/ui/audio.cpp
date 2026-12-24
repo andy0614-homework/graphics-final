@@ -263,7 +263,11 @@ void Audio::playEvents(const std::vector<core::CombatEvent>& events) {
 			play(Sound::Explosion);
 		} else if (event.kind == core::CombatEventKind::Jump) {
 			play(Sound::Jump);
+		} else if (event.kind == core::CombatEventKind::ForkAhead) {
+			play(Sound::Reload);
 		} else if (event.kind == core::CombatEventKind::JumpGood ||
+		           event.kind == core::CombatEventKind::Supply ||
+		           event.kind == core::CombatEventKind::Repair ||
 		           event.kind == core::CombatEventKind::Combo) {
 			play(Sound::Combo);
 		} else if (event.kind == core::CombatEventKind::JumpMiss) {

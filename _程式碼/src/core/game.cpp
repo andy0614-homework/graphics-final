@@ -83,6 +83,7 @@ void Game::updateRails(float seconds) {
 	if (!isArcLength || isOver) {
 		return;
 	}
+	updateFork(seconds);
 	const JumpResult result = rails.update(seconds, distance, currentSpeed(), coaster);
 	if (result == JumpResult::Exploded) {
 		const float middle = rails.blownStart() + 4.0f;
@@ -97,6 +98,7 @@ void Game::updateRails(float seconds) {
 	} else if (result == JumpResult::Bumped) {
 		fight.addRailEvent(CombatEventKind::JumpMiss, heroPosition());
 	} else if (result == JumpResult::Missed) {
+		split.fail();
 		fight.addRailEvent(CombatEventKind::JumpMiss, heroPosition());
 	}
 }
@@ -107,6 +109,44 @@ Response Game::pressJump() {
 	}
 	fight.addRailEvent(CombatEventKind::Jump, heroPosition());
 	return combatResponse();
+}
+
+void Game::updateFork(float seconds) {
+	const ForkResult result =
+	    split.update(seconds, distance, currentSpeed(), rails.isEmpty(), coaster);
+	rails.hold(split.isBusy());
+	if (result == ForkResult::Ahead) {
+		fight.addRailEvent(CombatEventKind::ForkAhead, heroPosition());
+	} else if (result == ForkResult::Entered && split.side() == split.riskSide()) {
+		rails.breakAt(split.gapStart(), split.gapEnd());
+	} else if (result == ForkResult::Supplied) {
+		fight.addRailEvent(CombatEventKind::Supply, heroPosition());
+	} else if (result == ForkResult::Repaired) {
+		fight.addRailEvent(CombatEventKind::Repair, heroPosition());
+	}
+}
+
+void Game::resetRails() {
+	rails.reset(coaster);
+	split.reset(coaster);
+}
+
+Response Game::throwSwitch(int side) {
+	if (playMode != GameMode::Shooting || !split.choose(side)) {
+		return {409, Json{{"error", "no switch ahead"}}.dump()};
+	}
+	return combatResponse();
+}
+
+const Fork& Game::fork() const {
+	return split;
+}
+
+float Game::forkPrompt() const {
+	if (playMode != GameMode::Shooting) {
+		return 0.0f;
+	}
+	return split.prompt(distance, currentSpeed());
 }
 
 float Game::jumpPrompt() const {
@@ -278,12 +318,12 @@ Response Game::newTrack(const std::string& body) {
 	}
 	distance = 0.0f;
 	parameter = 0.0f;
-	rails.reset(coaster);
+	resetRails();
 	return stateResponse();
 }
 
 void Game::rewrapTrain() {
-	rails.reset(coaster);
+	resetRails();
 	distance = std::fmod(distance, coaster.length());
 	if (isArcLength) {
 		parameter = coaster.parameterAt(distance);
@@ -357,7 +397,7 @@ Response Game::loadTrack(const std::string& body) {
 	}
 	distance = 0.0f;
 	parameter = 0.0f;
-	rails.reset(coaster);
+	resetRails();
 	return trackResponse();
 }
 
@@ -410,6 +450,9 @@ void Game::addFrameTiming(float gpuMilliseconds, float frameMilliseconds) {
 Frame Game::trainFrame(float offsetBehind) const {
 	if (isArcLength) {
 		Frame frame = coaster.frameAt(coaster.parameterAt(distance - offsetBehind));
+		// Follow the chosen branch of a fork.
+		// 沿著選定的岔路支線走。
+		split.shift(frame, distance - offsetBehind, split.side());
 		// The rider sits lower while ducking.
 		// 蹲下時乘客位置降低。
 		const float height = rails.lift(distance - offsetBehind) - rails.crouch() * 1.1f;
@@ -429,7 +472,8 @@ Response Game::handleRequest(const std::string& method, const std::string& path,
 	if (netRole != NetRole::Alone && (isTrackWrite || isModeChange)) {
 		return {409, Json{{"error", "not while connected"}}.dump()};
 	}
-	if (netRole == NetRole::Guest && (path == "/combat/jump" || path == "/combat/duck")) {
+	if (netRole == NetRole::Guest && (path == "/combat/jump" || path == "/combat/duck" ||
+	                                  path == "/combat/left" || path == "/combat/right")) {
 		const std::string move = path.substr(path.rfind('/') + 1);
 		outbox.push_back(Json{{"do", move}}.dump());
 		return combatResponse();
@@ -470,6 +514,12 @@ Response Game::handleRequest(const std::string& method, const std::string& path,
 	if (method == "POST" && path == "/combat/duck") {
 		rails.duck();
 		return combatResponse();
+	}
+	if (method == "POST" && path == "/combat/left") {
+		return throwSwitch(FORK_LEFT);
+	}
+	if (method == "POST" && path == "/combat/right") {
+		return throwSwitch(FORK_RIGHT);
 	}
 	if (method == "POST" && path == "/combat/jump") {
 		return pressJump();
@@ -530,7 +580,7 @@ Response Game::applySettings(const std::string& body) {
 			const int wanted = std::clamp(settings.at("mode").get<int>(), 0, 1);
 			playMode = static_cast<GameMode>(wanted);
 			fight.reset();
-			rails.reset(coaster);
+			resetRails();
 			isRunning = true;
 		}
 		if (settings.contains("autoQuality")) {
@@ -549,7 +599,7 @@ Response Game::applySettings(const std::string& body) {
 				type = SplineType::BSpline;
 			}
 			coaster.setType(type);
-			rails.reset(coaster);
+			resetRails();
 		}
 	} catch (const Json::exception& error) {
 		LOG_ERROR("bad settings body '" + body + "': " + error.what());

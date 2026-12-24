@@ -40,6 +40,7 @@ add_library(core STATIC
 	src/core/story.cpp
 	src/core/combat.cpp
 	src/core/jumps.cpp
+	src/core/fork.cpp
 	src/core/sync.cpp
 )
 target_include_directories(core PUBLIC src)
