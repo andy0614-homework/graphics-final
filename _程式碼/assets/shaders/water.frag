@@ -7,6 +7,9 @@ uniform sampler2D uRefractionDepth;
 uniform float uNear;
 uniform float uFar;
 uniform int uWaveOctaves;
+// Blood on the sea: x, z, radius, strength. 海面血漬：x、z、半徑、濃度。
+uniform vec4 uStains[48];
+uniform int uStainCount;
 out vec4 fragColor;
 
 // Depth buffer value to view distance. 深度值換成視距。
@@ -28,6 +31,24 @@ vec3 waveNormal(vec2 p) {
 	return normalize(vec3(-slope.x, 1.0, -slope.y));
 }
 
+// Soft clouds of blood that ride the waves. 隨浪起伏、邊緣暈開的血雲。
+float bloodAt(vec2 p, vec3 normal) {
+	float total = 0.0;
+	// Swirls bend the shape so no stain is a neat circle. 漩渦扭曲外形，不成正圓。
+	vec2 swirl = vec2(sin(p.y * 1.3 + uTime * 0.7), sin(p.x * 1.1 - uTime * 0.6)) * 0.55
+		+ vec2(sin(p.y * 3.1 - uTime), sin(p.x * 2.7 + uTime * 0.8)) * 0.22
+		+ normal.xz * 3.0;
+	for (int i = 0; i < uStainCount; ++i) {
+		vec4 stain = uStains[i];
+		float away = length(p + swirl - stain.xy) / stain.z;
+		total += (1.0 - smoothstep(0.15, 1.0, away)) * stain.w;
+	}
+	// Thin wisps inside the cloud. 雲裡的絲狀紋理。
+	float wisp = sin(p.x * 2.3 + sin(p.y * 1.9 + uTime * 0.5) * 2.0)
+		* sin(p.y * 2.1 - uTime * 0.4);
+	return clamp(total * (0.82 + 0.18 * wisp), 0.0, 1.0);
+}
+
 void main() {
 	vec2 uv = vClip.xy / vClip.w * 0.5 + 0.5;
 	vec3 normal = waveNormal(vWorld.xz);
@@ -46,6 +67,12 @@ void main() {
 
 	float fresnel = 0.12 + 0.88 * pow(1.0 - max(dot(view, normal), 0.0), 3.0);
 	vec3 color = mix(refraction, reflection, clamp(fresnel, 0.0, 1.0));
+
+	// Under the glints, so the sun still shines off the surface.
+	// 畫在亮斑之下，陽光仍在水面反光。
+	float blood = bloodAt(vWorld.xz, normal);
+	vec3 tint = mix(vec3(0.70, 0.08, 0.09), vec3(0.30, 0.0, 0.03), blood);
+	color = mix(color, tint, smoothstep(0.02, 0.75, blood) * 0.88);
 
 	float glint = pow(max(dot(reflect(-view, normal), uSunDirection), 0.0), 140.0);
 	float sparkle = smoothstep(0.35, 0.45, glint);

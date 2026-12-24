@@ -538,6 +538,13 @@ void Renderer::drawWater(const glm::mat4& viewProjection, const glm::vec3& eye, 
 	waterShader.set("uCameraPos", eye);
 	waterShader.set("uTime", time);
 	waterShader.set("uStyle", style);
+	const std::vector<glm::vec4> stains = effects.stains();
+	const int stainCount = static_cast<int>(stains.size());
+	waterShader.set("uStainCount", stainCount);
+	for (int i = 0; i < stainCount; ++i) {
+		const std::string name = "uStains[" + std::to_string(i) + "]";
+		waterShader.set(name.c_str(), stains[i]);
+	}
 	waterShader.set("uNear", NEAR_PLANE);
 	waterShader.set("uFar", FAR_PLANE);
 	waterShader.set("uReflection", 0);

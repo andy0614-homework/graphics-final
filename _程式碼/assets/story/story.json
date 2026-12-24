@@ -31,7 +31,7 @@
       { "zh": "手槍", "en": "Pistol", "damage": 2, "interval": 0.28, "range": 160, "magazine": 12, "reload": 1.1 },
       { "zh": "狙擊槍", "en": "Sniper", "damage": 8, "interval": 1.1, "range": 320, "magazine": 5, "reload": 2.2 },
       { "zh": "步槍", "en": "Rifle", "damage": 1, "interval": 0.1, "range": 160, "magazine": 30, "reload": 1.8 },
-      { "zh": "鐵鏟", "en": "Shovel", "damage": 6, "interval": 0.55, "range": 6 }
+      { "zh": "鐵鏟", "en": "Shovel", "damage": 6, "interval": 0.55, "range": 9 }
     ],
     "enemies": [
       { "zh": "呆海鷗", "en": "Derp gull", "health": 4, "speed": 7, "damage": 8, "fromLevel": 1 },      { "zh": "雨燕", "en": "Swift", "health": 2, "speed": 12, "damage": 5, "fromLevel": 2 },

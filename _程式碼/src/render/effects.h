@@ -34,6 +34,10 @@ public:
 
 	const std::vector<Corpse>& corpses() const;
 
+	// Blood on the sea for the water shader: x, z, radius, strength.
+	// 交給水 shader 的海面血漬：x、z、半徑、濃度。
+	std::vector<glm::vec4> stains() const;
+
 	// Recoil or swing amount of the held weapon, 1 right after use.
 	// 手上武器的後座或揮動量，剛使用時為 1。
 	float kick() const;
@@ -48,6 +52,9 @@ private:
 		glm::vec3 position;
 		float life;
 		int seed;
+		// How much blood has gathered here.
+		// 這裡累積了多少血。
+		float amount;
 	};
 	struct Tracer {
 		glm::vec3 from;

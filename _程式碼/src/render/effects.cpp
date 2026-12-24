@@ -10,36 +10,23 @@ namespace render {
 namespace {
 
 constexpr float GRAVITY = 18.0f;
-// Splats float just above the waves.
-// 血跡浮在波浪上方一點。
+// Where drops count as having reached the sea.
+// 血滴視為落海的高度。
 constexpr float SEA_LEVEL = 0.4f;
 constexpr float SPLAT_SECONDS = 14.0f;
+// Drops landing this close feed the same stain.
+// 落點這麼近的血併成同一灘。
+constexpr float MERGE_REACH = 2.0f;
+constexpr float MOST_AMOUNT = 1.8f;
 constexpr float TRACER_SECONDS = 0.09f;
 constexpr float KICK_FADE = 6.0f;
-constexpr size_t MAX_SPLATS = 220;
+// Matches the array size in water.frag.
+// 需與 water.frag 的陣列大小一致。
+constexpr size_t MAX_SPLATS = 48;
 
 const glm::vec4 BLOOD(0.82f, 0.02f, 0.06f, 0.3f);
 const glm::vec4 TRACER(1.0f, 0.90f, 0.55f, 1.0f);
 const glm::vec4 CHIP(0.85f, 0.75f, 0.62f, 0.1f);
-
-// Flat pixel blob like spilled paint.
-// 像潑出顏料的平面像素血塊。
-void addBlob(Mesh& mesh, const glm::vec3& center, int seed, float scale) {
-	const float cell = 0.62f * scale;
-	for (int x = -3; x <= 3; ++x) {
-		for (int z = -3; z <= 3; ++z) {
-			const float noise = std::sin(static_cast<float>(seed * 31 + x * 17 + z * 113));
-			const float reach = 4.0f + noise * 6.0f;
-			if (x * x + z * z > reach) {
-				continue;
-			}
-			const float left = center.x + x * cell;
-			const float back = center.z + z * cell;
-			mesh.addQuad({left, center.y, back + cell}, {left + cell, center.y, back + cell},
-			             {left + cell, center.y, back}, {left, center.y, back}, BLOOD);
-		}
-	}
-}
 
 }  // namespace
 
@@ -57,10 +44,32 @@ void Effects::burst(const glm::vec3& spot, int count, float force) {
 }
 
 void Effects::addSplat(const glm::vec3& spot) {
-	splats.push_back({{spot.x, SEA_LEVEL + random() * 0.05f, spot.z}, SPLAT_SECONDS, seed});
+	for (Splat& splat : splats) {
+		const glm::vec2 apart(splat.position.x - spot.x, splat.position.z - spot.z);
+		if (glm::length(apart) < MERGE_REACH) {
+			splat.amount = std::min(splat.amount + 0.15f, MOST_AMOUNT);
+			splat.life = std::max(splat.life, SPLAT_SECONDS * 0.6f);
+			return;
+		}
+	}
+	splats.push_back({{spot.x, SEA_LEVEL, spot.z}, SPLAT_SECONDS, seed, 0.6f});
 	if (splats.size() > MAX_SPLATS) {
 		splats.erase(splats.begin());
 	}
+}
+
+std::vector<glm::vec4> Effects::stains() const {
+	std::vector<glm::vec4> found;
+	for (const Splat& splat : splats) {
+		// Fresh blood is small and dense, then it spreads and thins out.
+		// 剛落下時小而濃，之後暈開變淡。
+		const float age = SPLAT_SECONDS - splat.life;
+		const float spread = 1.0f - std::exp(-std::max(age, 0.0f) / 3.0f);
+		const float radius = (0.9f + 3.2f * spread) * std::sqrt(splat.amount);
+		const float strength = std::min(splat.life / 6.0f, 1.0f) * (1.0f - 0.35f * spread);
+		found.push_back({splat.position.x, splat.position.z, radius, strength});
+	}
+	return found;
 }
 
 void Effects::add(const std::vector<core::CombatEvent>& events, const glm::vec3& muzzle) {
@@ -105,7 +114,7 @@ void Effects::update(float seconds) {
 	for (Drop& drop : drops) {
 		drop.velocity.y -= GRAVITY * seconds;
 		drop.position += drop.velocity * seconds;
-		if (drop.position.y <= SEA_LEVEL && random() < 0.12f) {
+		if (drop.position.y <= SEA_LEVEL && random() < 0.35f) {
 			addSplat(drop.position);
 		}
 	}
@@ -164,11 +173,6 @@ void Effects::draw() {
 			flame = glm::vec4(0.35f, 0.3f, 0.34f, 0.0f);
 		}
 		mesh.addBlock(spark.position, glm::vec3(spark.size), flame);
-	}
-	for (const Splat& splat : splats) {
-		// Shrink away during the last three seconds.
-		// 最後三秒逐漸縮小。
-		addBlob(mesh, splat.position, splat.seed, std::min(splat.life / 3.0f, 1.0f));
 	}
 	for (const Tracer& tracer : tracers) {
 		// A short bright dash that travels to the target, thin at the tail.

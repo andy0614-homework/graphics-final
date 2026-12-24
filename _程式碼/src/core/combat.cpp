@@ -160,7 +160,7 @@ Combat::Combat()
     : arsenal{{{"手槍", "Pistol"}, 2.0f, 0.28f, 160.0f, false, false, 12, 1.1f},
 	          {{"狙擊槍", "Sniper"}, 8.0f, 1.1f, 320.0f, false, false, 5, 2.2f},
 	          {{"步槍", "Rifle"}, 1.0f, 0.1f, 160.0f, true, false, 30, 1.8f},
-	          {{"鐵鏟", "Shovel"}, 6.0f, 0.55f, 6.0f, false, true, 0, 0.0f}},
+	          {{"鐵鏟", "Shovel"}, 6.0f, 0.55f, 9.0f, false, true, 0, 0.0f}},
       types{{{"呆海鷗", "Derp gull"}, 4.0f, 7.0f, 8.0f, 1.9f, 1},
 	        {{"雨燕", "Swift"}, 2.0f, 12.0f, 5.0f, 1.4f, 2},
 	        {{"貓頭鷹", "Owl"}, 10.0f, 4.0f, 15.0f, 2.4f, 3},
