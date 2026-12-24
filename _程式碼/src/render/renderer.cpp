@@ -14,7 +14,6 @@ namespace {
 
 constexpr float NEAR_PLANE = 0.5f;
 constexpr float FAR_PLANE = 700.0f;
-constexpr int CAR_COUNT = 4;
 // Models are built small and enlarged here.
 // 模型以小尺寸建立，繪製時放大。
 constexpr float CREATURE_SIZE = 1.5f;
@@ -164,12 +163,13 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 	createShadowMap(shadowFrame, shadowDepth);
 	buildScenery(scenery);
 	scenery.upload();
-	const CarKind kinds[CAR_COUNT] = {CarKind::Head, CarKind::Conductor, CarKind::Cargo,
-	                                  CarKind::Cargo};
-	for (int i = 0; i < CAR_COUNT; ++i) {
-		buildCar(cars[i], kinds[i]);
+	const CarPart shapes[core::SEAT_COUNT] = {CarPart::Front, CarPart::Middle, CarPart::Middle,
+	                                          CarPart::Back};
+	for (int i = 0; i < core::SEAT_COUNT; ++i) {
+		buildCar(cars[i], shapes[i]);
 		cars[i].upload();
 	}
+
 	buildHero(hero);
 	hero.upload();
 	buildBeam(lowBeam);
@@ -303,8 +303,8 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 		lowBeam.draw();
 	}
 
-	for (int i = 0; i < CAR_COUNT; ++i) {
-		sceneShader.set("uModel", carMatrix(game.trainFrame(core::CAR_SPACING * i)));
+	for (int i = 0; i < core::SEAT_COUNT; ++i) {
+		sceneShader.set("uModel", carMatrix(game.trainFrame(core::SEAT_SPACING * i)));
 		cars[i].draw();
 		// One rider per player; your own is hidden in first person.
 		// 每位玩家一個乘客；第一人稱時藏起自己。

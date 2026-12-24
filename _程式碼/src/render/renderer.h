@@ -96,7 +96,7 @@ private:
 	Mesh supplySign;
 	Mesh repairSign;
 	int railsRevision = 0;
-	Mesh cars[3];
+	Mesh cars[core::SEAT_COUNT];
 	Mesh hero;
 	Mesh bodies[CREATURE_COUNT];
 	Mesh parts[CREATURE_COUNT];

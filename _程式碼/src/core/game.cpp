@@ -238,7 +238,7 @@ const Combat& Game::combat() const {
 }
 
 glm::vec3 Game::heroPosition() const {
-	const Frame head = trainFrame(CAR_SPACING * ownSeat);
+	const Frame head = trainFrame(SEAT_SPACING * ownSeat);
 	return head.position + head.up * 2.2f;
 }
 

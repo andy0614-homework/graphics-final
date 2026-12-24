@@ -139,7 +139,7 @@ void Camera::setScoped(bool isOn) {
 // 主角第一人稱，只由滑鼠控制方向。
 render::View Camera::shootingView(const core::Game& game) const {
 	const glm::vec3 eye =
-	    game.heroPosition() + game.trainFrame(core::CAR_SPACING * game.seat()).up * 0.8f;
+	    game.heroPosition() + game.trainFrame(core::SEAT_SPACING * game.seat()).up * 0.8f;
 	const glm::vec3 aim(std::sin(aimYaw) * std::cos(aimPitch), std::sin(aimPitch),
 	                    std::cos(aimYaw) * std::cos(aimPitch));
 	float field = AIM_FIELD;

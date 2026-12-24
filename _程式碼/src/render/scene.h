@@ -42,13 +42,13 @@ void buildForkSign(Mesh& mesh, bool isRisky);
 // 兩根柱子撐著的低木樑，以軌道原點為中心。
 void buildBeam(Mesh& mesh);
 
-// Who or what a train car carries.
-// 車廂載的是誰或什麼。
-enum class CarKind { Head, Conductor, Cargo };
+// One seat of the car; the four parts together look like one long car.
+// 車廂的一個座位段；四段接起來是一台長車。
+enum class CarPart { Front, Middle, Back };
 
-// One train car in local space, +z is forward.
-// 區域座標的一節車廂，+z 為車頭方向。
-void buildCar(Mesh& mesh, CarKind kind);
+// One seat section in local space, +z is forward.
+// 區域座標的一段座位，+z 為車頭方向。
+void buildCar(Mesh& mesh, CarPart part);
 
 // The main character, kept separate so the ride view can hide it.
 // 主角單獨成網格，車頭視角時可隱藏。

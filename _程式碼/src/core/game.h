@@ -29,9 +29,10 @@ enum class GameMode { Story, Shooting };
 // 單人、開房，或加入朋友的列車。
 enum class NetRole { Alone, Host, Guest };
 
-// Distance between two cars.
-// 兩節車廂的間距。
-constexpr float CAR_SPACING = 4.1f;
+// The car has four seats in a row; this is the distance between two.
+// 車廂前後四個座位，這是相鄰兩座的間距。
+constexpr float SEAT_SPACING = 2.0f;
+constexpr int SEAT_COUNT = 4;
 
 // Reply of one request: HTTP-like code and a JSON body.
 // 一次請求的回覆：類 HTTP 狀態碼與 JSON 內容。

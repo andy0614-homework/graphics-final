@@ -158,53 +158,34 @@ void addBrokenEnd(Mesh& mesh, const core::Frame& frame) {
 	}
 }
 
-// Open car body: floor, low side walls, front and back boards.
-// 開放式車身：底板、矮側板、前後擋板。
+// One seat section: floor, side walls, wheels and an empty chair.
+// 一段座位：底板、側板、輪子與一張空椅子。
 void addTub(Mesh& mesh, const glm::vec4& body) {
-	mesh.addBlock({0.0f, 0.55f, 0.0f}, {1.9f, 0.25f, 3.5f}, DARK);
+	mesh.addBlock({0.0f, 0.55f, 0.0f}, {1.9f, 0.25f, 2.05f}, DARK);
 	for (float x : {-0.9f, 0.9f}) {
-		mesh.addBlock({x, 0.9f, 0.0f}, {0.2f, 0.6f, 3.6f}, body);
-		mesh.addBlock({x, 1.24f, 0.0f}, {0.24f, 0.1f, 3.64f}, WHITE);
+		mesh.addBlock({x, 0.9f, 0.0f}, {0.2f, 0.6f, 2.05f}, body);
+		mesh.addBlock({x, 1.24f, 0.0f}, {0.24f, 0.1f, 2.05f}, WHITE);
+		mesh.addBlock({x * 0.94f, 0.3f, 0.0f}, {0.28f, 0.55f, 0.55f}, DARK);
 	}
-	mesh.addBlock({0.0f, 0.9f, 1.7f}, {1.7f, 0.6f, 0.2f}, body);
-	mesh.addBlock({0.0f, 1.05f, -1.7f}, {1.7f, 0.9f, 0.2f}, body);
-	mesh.addBlock({0.0f, 1.0f, -0.9f}, {1.5f, 0.8f, 0.18f}, WOOD);
-}
-
-// Sitting passenger: torso, head and raised arms.
-// 坐著的乘客：身體、頭與舉起的雙手。
-void addRider(Mesh& mesh, const glm::vec3& seat, const glm::vec4& shirt, const glm::vec4& cap) {
-	const glm::vec4 skin(1.0f, 0.74f, 0.58f, 0.0f);
-	mesh.addFrustum(seat, 0.34f, 0.22f, 0.75f, 7, shirt);
-	mesh.addFrustum(seat + glm::vec3(0.0f, 0.78f, 0.0f), 0.16f, 0.27f, 0.24f, 8, skin);
-	mesh.addFrustum(seat + glm::vec3(0.0f, 1.02f, 0.0f), 0.3f, 0.12f, 0.3f, 8, cap);
-	for (float side : {-1.0f, 1.0f}) {
-		const glm::vec3 shoulder = seat + glm::vec3(0.24f * side, 0.62f, 0.0f);
-		mesh.addBeam(shoulder, shoulder + glm::vec3(0.18f * side, 0.55f, 0.15f), 0.13f, skin);
-	}
-}
-
-// Crates of lamp oil and a spare lantern.
-// 燈油木箱與備用提燈。
-void addCargo(Mesh& mesh) {
-	mesh.addBlock({-0.35f, 1.05f, 0.6f}, {0.8f, 0.75f, 0.9f}, WOOD);
-	mesh.addBlock({0.4f, 0.95f, -0.3f}, {0.7f, 0.55f, 0.8f}, SAND);
-	mesh.addBlock({0.0f, 1.55f, 0.6f}, {0.34f, 0.34f, 0.34f}, LAMP);
+	// Seat cushion and backrest.
+	// 坐墊與椅背。
+	mesh.addBlock({0.0f, 0.75f, -0.35f}, {1.4f, 0.18f, 0.8f}, WOOD);
+	mesh.addBlock({0.0f, 1.25f, -0.85f}, {1.4f, 1.1f, 0.18f}, WOOD);
 }
 
 // Sloped nose with a glowing headlamp.
 // 斜面車鼻與發光車燈。
 void addNose(Mesh& mesh, const glm::vec4& body) {
-	const glm::vec3 lowLeft(-1.0f, 0.45f, 1.8f);
-	const glm::vec3 lowRight(1.0f, 0.45f, 1.8f);
-	const glm::vec3 highLeft(-1.0f, 1.2f, 1.8f);
-	const glm::vec3 highRight(1.0f, 1.2f, 1.8f);
-	const glm::vec3 tip(0.0f, 0.65f, 3.0f);
+	const glm::vec3 lowLeft(-1.0f, 0.45f, 1.0f);
+	const glm::vec3 lowRight(1.0f, 0.45f, 1.0f);
+	const glm::vec3 highLeft(-1.0f, 1.2f, 1.0f);
+	const glm::vec3 highRight(1.0f, 1.2f, 1.0f);
+	const glm::vec3 tip(0.0f, 0.65f, 2.2f);
 	mesh.addTriangle(highLeft, tip, highRight, body);
 	mesh.addTriangle(lowLeft, tip, highLeft, body);
 	mesh.addTriangle(highRight, tip, lowRight, body);
 	mesh.addTriangle(lowRight, tip, lowLeft, body);
-	mesh.addBlock({0.0f, 0.5f, 2.85f}, {0.3f, 0.22f, 0.2f}, LAMP);
+	mesh.addBlock({0.0f, 0.5f, 2.05f}, {0.3f, 0.22f, 0.2f}, LAMP);
 }
 
 // Mountain with a jagged foot and two side peaks.
@@ -378,25 +359,18 @@ void buildBeam(Mesh& mesh) {
 	}
 }
 
-void buildCar(Mesh& mesh, CarKind kind) {
+void buildCar(Mesh& mesh, CarPart part) {
 	glm::vec4 body(0.18f, 0.62f, 0.74f, 0.0f);
-	if (kind == CarKind::Head) {
+	if (part == CarPart::Front) {
 		body = RED;
 	}
 	addTub(mesh, body);
-	for (float x : {-0.85f, 0.85f}) {
-		for (float z : {-1.2f, 1.2f}) {
-			mesh.addBlock({x, 0.3f, z}, {0.28f, 0.55f, 0.55f}, DARK);
-		}
-	}
-	if (kind == CarKind::Head) {
+	if (part == CarPart::Front) {
+		mesh.addBlock({0.0f, 0.9f, 1.0f}, {1.7f, 0.6f, 0.2f}, body);
 		addNose(mesh, body);
 	}
-	if (kind == CarKind::Conductor) {
-		addRider(mesh, {0.0f, 0.6f, -0.4f}, {0.16f, 0.2f, 0.46f, 0.0f}, WHITE);
-	}
-	if (kind == CarKind::Cargo) {
-		addCargo(mesh);
+	if (part == CarPart::Back) {
+		mesh.addBlock({0.0f, 1.05f, -1.0f}, {1.7f, 0.9f, 0.2f}, body);
 	}
 }
 
