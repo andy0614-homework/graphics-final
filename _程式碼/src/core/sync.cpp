@@ -93,7 +93,7 @@ bool Game::applyGuestAction(const std::string& text, int seat) {
 			return true;
 		}
 		if (name == "duck") {
-			carts[seat].rails.duck();
+			carts[seat].rails.duck(cartDistance(seat), currentSpeed());
 			return true;
 		}
 		if (name == "repair") {
@@ -158,9 +158,9 @@ std::string Game::exportSnapshot() {
 		const Jumps& rails = cart.rails;
 		const Fork& split = cart.split;
 		cars.push_back({{rails.blown.start, rails.blown.end, rails.jump.start, rails.jump.end,
-		                 rails.beam, rails.ducking, rails.isArmed},
+		                 rails.beam, rails.ducking, rails.isArmed, rails.isBraced},
 		                {split.begin, split.fault, split.chosen, split.isLocked, split.isGapped,
-		                 split.isDone}});
+		                 split.isDone, split.taps}});
 	}
 	const Json state = {
 	    {"track", coaster.toText()},
@@ -266,6 +266,7 @@ bool Game::importSnapshot(const std::string& text) {
 			split.isLocked = fork.at(3).get<bool>();
 			split.isGapped = fork.at(4).get<bool>();
 			split.isDone = fork.at(5).get<bool>();
+			split.taps = fork.at(6).get<int>();
 
 			const float blownStart = rail.at(0).get<float>();
 			const float beam = rail.at(4).get<float>();
@@ -279,6 +280,7 @@ bool Game::importSnapshot(const std::string& text) {
 			rails.beam = beam;
 			rails.ducking = rail.at(5).get<float>();
 			rails.isArmed = rail.at(6).get<bool>();
+			rails.isBraced = rail.at(7).get<bool>();
 		}
 
 		return true;

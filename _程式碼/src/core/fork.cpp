@@ -42,6 +42,7 @@ void Fork::reset(const Track& track) {
 	isPassed = false;
 	isDone = false;
 	++changes;
+	taps = 0;
 }
 
 float Fork::ahead(float from, float to) const {
@@ -91,6 +92,7 @@ ForkResult Fork::update(float seconds, float distance, float speed, bool isClear
 		isLocked = false;
 		isPassed = false;
 		isDone = false;
+		taps = 0;
 
 		++changes;
 		return ForkResult::Ahead;
@@ -145,9 +147,16 @@ bool Fork::repair(float distance, float speed) {
 	if (repairPrompt(distance, speed) <= 0.0f) {
 		return false;
 	}
-	isDone = true;
-	++changes;
+	++taps;
+	if (taps >= TAPS) {
+		isDone = true;
+		++changes;
+	}
 	return true;
+}
+
+int Fork::tapCount() const {
+	return taps;
 }
 
 bool Fork::isFixed() const {

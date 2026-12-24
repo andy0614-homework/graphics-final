@@ -21,6 +21,10 @@ constexpr float LANDING = 4.0f;
 // 最後一節車廂落後車頭的距離。
 constexpr float TRAIN_LENGTH = 16.0f;
 constexpr float SCAN_STEP = 1.0f;
+// Breathing room between two hazards, in seconds and in metres.
+// 兩個障礙之間的喘息（秒與公尺）。
+constexpr float REST_SECONDS = 4.0f;
+constexpr float APART = 45.0f;
 constexpr float BEAM_SECONDS = 11.0f;
 constexpr float DUCK_SECONDS = 0.9f;
 // The warning appears this many seconds ahead.
@@ -49,6 +53,8 @@ void Jumps::reset(const Track& track) {
 	beam = -1.0f;
 	beamWait = 16.0f;
 	ducking = 0.0f;
+	isBraced = false;
+	rest = 0.0f;
 	previous = 0.0f;
 	++changes;
 }
@@ -99,6 +105,9 @@ bool Jumps::blow(float distance, float speed, const Track& track) {
 			return false;
 		}
 	}
+	if (!isApart(start)) {
+		return false;
+	}
 	blown = {start, std::fmod(start + BLOWN_LENGTH, length)};
 	++changes;
 	return true;
@@ -137,7 +146,19 @@ float Jumps::lift(float distance) const {
 	return std::sin(3.14159265f * done / total) * JUMP_HEIGHT;
 }
 
-void Jumps::duck() {
+bool Jumps::isApart(float start) const {
+	for (const Range& range : fixed) {
+		if (ahead(range.end, start) < APART || ahead(start, range.start) < APART) {
+			return false;
+		}
+	}
+	return true;
+}
+
+void Jumps::duck(float distance, float speed) {
+	if (beamPrompt(distance, speed) > 0.0f) {
+		isBraced = true;
+	}
 	if (ducking <= 0.0f) {
 		ducking = DUCK_SECONDS;
 	}
@@ -158,7 +179,7 @@ float Jumps::beamAt() const {
 
 float Jumps::beamPrompt(float distance, float speed) const {
 	const float window = std::max(speed * BEAM_WARNING, PRESS_SHORTEST);
-	if (beam < 0.0f || ahead(distance, beam) > window) {
+	if (beam < 0.0f || isBraced || ahead(distance, beam) > window) {
 		return 0.0f;
 	}
 	return std::max(ahead(distance, beam) / window, 0.02f);
@@ -176,10 +197,16 @@ bool Jumps::isFlat(float start, float stretch, const Track& track) const {
 
 JumpResult Jumps::updateBeam(float seconds, float moved, float distance, float speed,
                              const Track& track) {
-	ducking = std::max(ducking - seconds, 0.0f);
+	float held = 0.0f;
+	if (isBraced && beam >= 0.0f) {
+		held = DUCK_SECONDS * 0.5f;
+	}
+	ducking = std::max(ducking - seconds, held);
 	if (beam >= 0.0f) {
 		if (moved < 5.0f && moved > 0.0f && ahead(previous, beam) <= moved) {
 			beam = -1.0f;
+			isBraced = false;
+			rest = REST_SECONDS;
 			++changes;
 			if (ducking > 0.0f) {
 				return JumpResult::Ducked;
@@ -192,7 +219,7 @@ JumpResult Jumps::updateBeam(float seconds, float moved, float distance, float s
 	const float start = std::fmod(distance + std::max(speed * 3.5f, 28.0f), length);
 	// Never on top of a blown stretch.
 	// 不放在被炸的路段上。
-	const bool isClear = blown.start < 0.0f || ahead(blown.start, start) > 30.0f;
+	const bool isClear = blown.start < 0.0f && rest <= 0.0f && isApart(start);
 	if (isHeld || beamWait > 0.0f || speed <= 2.0f || !isClear || !isFlat(start, 0.0f, track)) {
 		return JumpResult::None;
 	}
@@ -215,7 +242,9 @@ JumpResult Jumps::update(float seconds, float distance, float speed, const Track
 			result = JumpResult::Cleared;
 		}
 		isArmed = false;
+		rest = REST_SECONDS;
 	}
+	rest = std::max(rest - seconds, 0.0f);
 	const JumpResult overhead = updateBeam(seconds, moved, distance, speed, track);
 	previous = distance;
 	if (result == JumpResult::None && overhead != JumpResult::None) {
@@ -234,7 +263,8 @@ JumpResult Jumps::update(float seconds, float distance, float speed, const Track
 		return result;
 	}
 	blowWait -= seconds;
-	if (!isHeld && blowWait <= 0.0f && speed > 2.0f && result == JumpResult::None &&
+	const bool isQuiet = beam < 0.0f && rest <= 0.0f;
+	if (!isHeld && isQuiet && blowWait <= 0.0f && speed > 2.0f && result == JumpResult::None &&
 	    blow(distance, speed, track)) {
 		blowWait = BLOW_SECONDS;
 		return JumpResult::Exploded;

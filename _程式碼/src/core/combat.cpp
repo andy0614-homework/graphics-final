@@ -66,6 +66,9 @@ constexpr float MISS_DAMAGE = 12.0f;
 constexpr float REPAIR_HEAL = 40.0f;
 constexpr float POWER_DRAIN = 0.5f;
 constexpr float SEA_SPAWN_SECONDS = 3.5f;
+constexpr float CIRCLE_SECONDS = 4.0f;
+constexpr int CIRCLE_MOST = 3;
+constexpr float HUG_SECONDS = 15.0f;
 
 bool isSeaType(int type) {
 	return type == CRAB_TYPE || type == OCTOPUS_TYPE || type == SHARK_TYPE;
@@ -223,6 +226,8 @@ void Combat::startLevel(int number) {
 	beach.assign(BEACH_PEOPLE, PERSON_HEALTH);
 	seaQuota = 0;
 	seaWait = 4.0f;
+	circleWait = 1.0f;
+	hugWait = 10.0f;
 	refill();
 }
 
@@ -274,7 +279,7 @@ int Combat::pickType() {
 	std::vector<int> unlocked;
 	for (size_t i = 0; i < types.size(); ++i) {
 		const int type = static_cast<int>(i);
-		const bool isFlier = type < BOSS_TYPE || type == HUGGER_TYPE || type == CIRCLER_TYPE;
+		const bool isFlier = type < BOSS_TYPE || type == CIRCLER_TYPE;
 		if (isFlier && types[i].fromLevel <= current) {
 			unlocked.push_back(static_cast<int>(i));
 		}
@@ -287,6 +292,10 @@ int Combat::pickType() {
 }
 
 void Combat::spawn(const Battlefield& field, bool isTowerHunter) {
+	spawnType(field, isTowerHunter, pickType());
+}
+
+void Combat::spawnType(const Battlefield& field, bool isTowerHunter, int type) {
 	const float angle = random() * 6.2831853f;
 	const float distance = 26.0f + random() * 12.0f;
 	const glm::vec3 around(std::cos(angle) * distance, 5.0f + random() * 12.0f,
@@ -299,7 +308,6 @@ void Combat::spawn(const Battlefield& field, bool isTowerHunter) {
 	if (isTowerHunter) {
 		center = field.tower;
 	}
-	const int type = pickType();
 	const float health = types[type].health;
 	// Huggers only ever want your face.
 	// 黏臉怪只找你的臉。
@@ -310,6 +318,36 @@ void Combat::spawn(const Battlefield& field, bool isTowerHunter) {
 	flock.push_back({nextId, type, center + around, health, random() * 3.0f, false, isTowerHunter,
 	                 0.0f, health, -1});
 	++nextId;
+}
+
+void Combat::spawnRegulars(float seconds, const Battlefield& field) {
+	// Stop once the level's flock is out, or it could never be cleared.
+	// 本關敵人出完就停，否則永遠清不完。
+	const bool isArriving =
+	    stage == CombatPhase::Rush || (stage == CombatPhase::Defend && quota > 0);
+	if (!isArriving) {
+		return;
+	}
+	int circling = 0;
+	int hugging = 0;
+	for (const Enemy& enemy : flock) {
+		if (enemy.type == CIRCLER_TYPE && enemy.isTowerHunter) {
+			++circling;
+		}
+		if (enemy.type == HUGGER_TYPE) {
+			++hugging;
+		}
+	}
+	circleWait -= seconds;
+	if (circleWait <= 0.0f && circling < std::min(2 + current / 2, CIRCLE_MOST)) {
+		spawnType(field, true, CIRCLER_TYPE);
+		circleWait = CIRCLE_SECONDS;
+	}
+	hugWait -= seconds;
+	if (hugWait <= 0.0f && hugging == 0 && types[HUGGER_TYPE].fromLevel <= current) {
+		spawnType(field, false, HUGGER_TYPE);
+		hugWait = HUG_SECONDS;
+	}
 }
 
 void Combat::spawnBoss(const Battlefield& field) {
@@ -528,6 +566,7 @@ void Combat::spawnEnemies(float seconds, const Battlefield& field) {
 		--seaQuota;
 		seaWait = SEA_SPAWN_SECONDS;
 	}
+	spawnRegulars(seconds, field);
 	spawnWait -= seconds;
 	if (spawnWait > 0.0f) {
 		return;

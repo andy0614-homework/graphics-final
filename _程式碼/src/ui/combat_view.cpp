@@ -470,39 +470,18 @@ void CombatView::add(const std::vector<core::CombatEvent>& events) {
 			hurtFrom = event.from;
 			continue;
 		}
-		if (event.kind == core::CombatEventKind::Explosion) {
-			railText = Text::RailBlown;
-			railTime = now;
-			continue;
-		}
-		if (event.kind == core::CombatEventKind::JumpGood) {
-			railText = Text::JumpGood;
-			railTime = now;
-			continue;
-		}
-		if (event.kind == core::CombatEventKind::JumpMiss) {
-			railText = Text::JumpMiss;
-			railTime = now;
-			continue;
-		}
-		if (event.kind == core::CombatEventKind::ForkAhead) {
-			railText = Text::ForkAhead;
-			railTime = now;
-			continue;
-		}
-		if (event.kind == core::CombatEventKind::Repair) {
-			railText = Text::Repaired;
-			railTime = now;
-			continue;
-		}
 		if (event.kind == core::CombatEventKind::PowerCut) {
-			railText = Text::PowerCut;
 			railTime = now;
 			continue;
 		}
-		if (event.kind == core::CombatEventKind::RepairMissed) {
-			railText = Text::RepairMissed;
-			railTime = now;
+		// The other rail events show in the world itself.
+		// 其餘軌道事件看場景就知道。
+		if (event.kind == core::CombatEventKind::Explosion ||
+		    event.kind == core::CombatEventKind::JumpGood ||
+		    event.kind == core::CombatEventKind::JumpMiss ||
+		    event.kind == core::CombatEventKind::ForkAhead ||
+		    event.kind == core::CombatEventKind::Repair ||
+		    event.kind == core::CombatEventKind::RepairMissed) {
 			continue;
 		}
 		if (event.kind == core::CombatEventKind::PersonHit) {
@@ -642,66 +621,81 @@ void CombatView::drawBossBanner() {
 	list->AddRectFilled(ImVec2(0.0f, size.y - height), size, dark);
 }
 
-// Jump prompt with its shrinking time bar, rail messages and the combo count.
-// 跳躍提示與倒數條、軌道訊息、連擊數。
+// A key cap inside a ring that empties as the time runs out.
+// 按鍵帽外圈隨時間縮短。
+void CombatView::drawKey(const ImVec2& spot, const char* key, float left, ImU32 color,
+                         float scale) {
+	ImFont* font = ImGui::GetFont();
+	const float height = ImGui::GetFontSize() * 1.8f;
+	const ImVec2 text = font->CalcTextSizeA(height, FLT_MAX, 0.0f, key);
+	const float half = 30.0f * scale;
+	const float wide = std::max(half, text.x * 0.5f + 14.0f * scale);
+	ImDrawList* list = ImGui::GetForegroundDrawList();
+	const ImVec2 from(spot.x - wide, spot.y - half);
+	const ImVec2 to(spot.x + wide, spot.y + half);
+	list->AddRectFilled(from, to, IM_COL32(18, 16, 26, 215), 10.0f * scale);
+	list->AddRect(from, to, color, 10.0f * scale, 0, 3.0f * scale);
+	list->AddText(font, height, ImVec2(spot.x - text.x * 0.5f, spot.y - text.y * 0.5f),
+	              IM_COL32(255, 255, 255, 255), key);
+	// The ring starts at the top and runs clockwise.
+	// 圓環從正上方順時針。
+	const float top = -1.5707963f;
+	list->PathArcTo(spot, wide + 14.0f * scale, top, top + 6.2831853f * left, 48);
+	list->PathStroke(color, 0, 5.0f * scale);
+}
+
+// Key prompts only, no sentences; the circuit warning stays so the goal is known.
+// 只提示按鍵、不用句子；保留停電訊息讓目的清楚。
 void CombatView::drawRails(const core::Game& game, Language language, float scale) {
 	const ImVec2 size = ImGui::GetIO().DisplaySize;
-	const float left = game.jumpPrompt();
-	if (left > 0.0f) {
-		const ImVec2 spot(size.x * 0.5f, size.y * 0.68f);
-		drawLabel(spot, ImGui::GetFontSize() * 2.4f, WARN_COLOR,
-		          translate(Text::JumpPrompt, language));
-		drawHealthBar(ImVec2(spot.x, spot.y + 34.0f * scale), 260.0f * scale, left, WARN_COLOR,
-		              scale);
+	const ImVec2 middle(size.x * 0.5f, size.y * 0.76f);
+	const float jumping = game.jumpPrompt();
+	if (jumping > 0.0f) {
+		drawKey(middle, "SPACE", jumping, WARN_COLOR, scale);
 	}
 	const float low = game.duckPrompt();
 	if (low > 0.0f) {
-		const ImVec2 spot(size.x * 0.5f, size.y * 0.76f);
-		drawLabel(spot, ImGui::GetFontSize() * 2.4f, WARN_COLOR,
-		          translate(Text::DuckPrompt, language));
-		drawHealthBar(ImVec2(spot.x, spot.y + 34.0f * scale), 260.0f * scale, low, WARN_COLOR,
-		              scale);
-	}
-	const float choosing = game.forkPrompt();
-	if (choosing > 0.0f) {
-		// Each choice sits on its own side; the chosen one is large and lit.
-		// 兩個選項各在一側，選中的放大並上色。
-		const core::Fork& fork = game.fork();
-		for (int side : {core::FORK_LEFT, core::FORK_RIGHT}) {
-			Text text = Text::ForkSafe;
-			if (side == fork.faultSide()) {
-				text = Text::ForkFault;
-				if (fork.hasGap()) {
-					text = Text::ForkFaultGap;
-				}
-			}
-			std::string label = std::string("A  ") + translate(text, language);
-			if (side == core::FORK_RIGHT) {
-				label = std::string(translate(text, language)) + "  D";
-			}
-			float grow = 1.3f;
-			ImU32 color = IM_COL32(190, 186, 200, 255);
-			if (side == fork.side()) {
-				grow = 2.1f;
-				color = WARN_COLOR;
-			}
-			const ImVec2 spot(size.x * (0.5f + 0.3f * side), size.y * 0.66f);
-			drawLabel(spot, ImGui::GetFontSize() * grow, color, label);
-		}
-		drawHealthBar(ImVec2(size.x * 0.5f, size.y * 0.66f + 40.0f * scale), 200.0f * scale,
-		              choosing, WARN_COLOR, scale);
+		drawKey(middle, "C", low, WARN_COLOR, scale);
 	}
 	const float fixing = game.repairPrompt();
 	if (fixing > 0.0f) {
-		const ImVec2 spot(size.x * 0.5f, size.y * 0.62f);
-		drawLabel(spot, ImGui::GetFontSize() * 2.4f, WARN_COLOR,
-		          translate(Text::RepairPrompt, language));
-		drawHealthBar(ImVec2(spot.x, spot.y + 34.0f * scale), 260.0f * scale, fixing, WARN_COLOR,
-		              scale);
+		drawKey(middle, "E", fixing, WARN_COLOR, scale);
+		// One dot for each tap still to make.
+		// 每下敲擊一顆點。
+		for (int i = 0; i < core::Fork::TAPS; ++i) {
+			const ImVec2 dot(middle.x + (i - 1) * 22.0f * scale, middle.y + 68.0f * scale);
+			ImU32 color = IM_COL32(90, 86, 100, 230);
+			if (i < game.fork().tapCount()) {
+				color = WARN_COLOR;
+			}
+			ImGui::GetForegroundDrawList()->AddCircleFilled(dot, 7.0f * scale, color);
+		}
+	}
+	const float choosing = game.forkPrompt();
+	if (choosing > 0.0f && choosing < 0.55f) {
+		const core::Fork& fork = game.fork();
+		for (int side : {core::FORK_LEFT, core::FORK_RIGHT}) {
+			const char* key = "A";
+			if (side == core::FORK_RIGHT) {
+				key = "D";
+			}
+			// Lit yellow on the side with the broken box; white ring on your choice.
+			// 故障那側亮黃色；目前選的那側較亮大。
+			ImU32 color = IM_COL32(150, 146, 162, 255);
+			if (side == fork.faultSide()) {
+				color = WARN_COLOR;
+			}
+			float grow = scale;
+			if (side == fork.side()) {
+				grow = scale * 1.35f;
+			}
+			const ImVec2 spot(size.x * (0.5f + 0.22f * side), size.y * 0.76f);
+			drawKey(spot, key, choosing / 0.55f, color, grow);
+		}
 	}
 	if (ImGui::GetTime() - railTime < 1.6) {
 		drawLabel(ImVec2(size.x * 0.5f, size.y * 0.37f), ImGui::GetFontSize() * 1.8f, WARN_COLOR,
-		          translate(railText, language));
+		          translate(Text::PowerCut, language));
 	}
 }
 

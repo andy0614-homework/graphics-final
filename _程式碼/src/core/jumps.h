@@ -44,7 +44,7 @@ public:
 
 	// Crouch for a moment to pass under a beam.
 	// 短暫蹲下以通過橫樑。
-	void duck();
+	void duck(float distance, float speed);
 	// 0 standing, 1 fully crouched.
 	// 0 站立、1 完全蹲下。
 	float crouch() const;
@@ -79,6 +79,9 @@ private:
 	bool findNext(float distance, Range& found, float& gap) const;
 	bool blow(float distance, float speed, const Track& track);
 	bool isFlat(float start, float stretch, const Track& track) const;
+	// Far enough from every fixed gap to be answered on its own.
+	// 離固定斷軌夠遠，才能分開反應。
+	bool isApart(float start) const;
 	JumpResult updateBeam(float seconds, float moved, float distance, float speed,
 	                      const Track& track);
 
@@ -94,6 +97,12 @@ private:
 	float ducking = 0.0f;
 	int changes = 0;
 	bool isHeld = false;
+	// Stay down until the beam has passed.
+	// 橫樑過去前都保持蹲下。
+	bool isBraced = false;
+	// Quiet time left before the next hazard.
+	// 下一個障礙出現前的喘息時間。
+	float rest = 0.0f;
 };
 
 }  // namespace core

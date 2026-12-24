@@ -39,6 +39,10 @@ public:
 	// 剩餘修理時間 1 到 0；電箱不在範圍內時為 0。
 	float repairPrompt(float distance, float speed) const;
 	bool isFixed() const;
+	// Taps already made on the box.
+	// 電箱已敲的次數。
+	int tapCount() const;
+	static constexpr int TAPS = 3;
 	// Whether the faulty branch also has a gap to jump.
 	// 故障支線是否還有斷軌要跳。
 	bool hasGap() const;
@@ -89,6 +93,7 @@ private:
 	bool isPassed = false;
 	bool isDone = false;
 	bool isGapped = false;
+	int taps = 0;
 	int changes = 0;
 };
 

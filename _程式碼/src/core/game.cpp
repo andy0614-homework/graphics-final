@@ -32,6 +32,11 @@ constexpr float DEFEND_SPEED = 3.5f;
 // 防暈開啟時，射擊中的最高車速。
 constexpr float AIMING_SPEED = 8.0f;
 const glm::vec3 TOWER_TARGET(LIGHTHOUSE_X, 20.0f, LIGHTHOUSE_Z);
+constexpr float SLOW_PACE = 0.4f;
+constexpr float PACE_RATE = 3.0f;
+// The fork slows time only for the last part of its countdown.
+// 岔路只在倒數末段放慢。
+constexpr float SLOW_FORK = 0.45f;
 constexpr float REFERENCE_SPEED = 11.0f;
 constexpr float SOFT_GRAVITY = 6.0f;
 constexpr float SOFT_ACCELERATION = 4.5f;
@@ -58,6 +63,8 @@ void Game::update(float seconds) {
 	if (!isRunning) {
 		return;
 	}
+	updatePace(seconds);
+	seconds *= pace;
 	glm::vec3 before[SEAT_COUNT];
 	for (int i = 0; i < SEAT_COUNT; ++i) {
 		before[i] = heroAt(i);
@@ -83,6 +90,23 @@ void Game::update(float seconds) {
 		}
 		fight.update(seconds, field);
 	}
+}
+
+// Slow the world while a key is asked for. Alone only: it would slow friends too.
+// 要按鍵時放慢世界；僅限單人，否則會拖慢別人。
+void Game::updatePace(float seconds) {
+	const float choosing = forkPrompt();
+	const bool isChoosing = choosing > 0.0f && choosing < SLOW_FORK;
+	const bool isAsked =
+	    jumpPrompt() > 0.0f || duckPrompt() > 0.0f || repairPrompt() > 0.0f || isChoosing;
+	float wanted = 1.0f;
+	if (playMode == GameMode::Shooting && crewSize == 1 && isAsked) {
+		wanted = SLOW_PACE;
+	}
+	// Ease in and out; a sudden jolt causes motion sickness.
+	// 緩進緩出，突然變速會暈。
+	const float step = PACE_RATE * seconds;
+	pace += std::clamp(wanted - pace, -step, step);
 }
 
 void Game::updateRails(float seconds) {
@@ -148,6 +172,11 @@ Response Game::pressRepair(int cart) {
 	const bool isNeeded = playMode == GameMode::Shooting && fight.faults() > 0;
 	if (!isNeeded || !carts[cart].split.repair(cartDistance(cart), currentSpeed())) {
 		return {409, Json{{"error", "nothing to repair"}}.dump()};
+	}
+	// The circuit is back only after the last tap.
+	// 敲完最後一下電路才接回。
+	if (!carts[cart].split.isFixed()) {
+		return combatResponse();
 	}
 	// Everyone hears that a circuit is back.
 	// 電路接回來要讓大家都知道。
@@ -582,7 +611,7 @@ Response Game::handleRequest(const std::string& method, const std::string& path,
 		return combatResponse();
 	}
 	if (method == "POST" && path == "/combat/duck") {
-		carts[ownSeat].rails.duck();
+		carts[ownSeat].rails.duck(cartDistance(ownSeat), currentSpeed());
 		return combatResponse();
 	}
 	if (method == "POST" && path == "/combat/repair") {

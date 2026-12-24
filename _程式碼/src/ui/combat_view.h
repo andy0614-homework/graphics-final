@@ -6,6 +6,8 @@
 #include "render/renderer.h"
 #include "ui/i18n.h"
 
+#include <imgui.h>
+
 #include <string>
 #include <vector>
 
@@ -57,10 +59,10 @@ private:
 	int shownCombo = 0;
 	double comboTime = -10.0;
 	double cheerTime = -10.0;
-	Text railText = Text::RailBlown;
 	double railTime = -10.0;
 
 	void drawRails(const core::Game& game, Language language, float scale);
+	static void drawKey(const ImVec2& spot, const char* key, float left, ImU32 color, float scale);
 };
 
 }  // namespace ui

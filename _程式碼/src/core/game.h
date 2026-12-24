@@ -172,6 +172,7 @@ private:
 	Response throwSwitch(int cart, int side);
 	void updateFork(int cart, float seconds);
 	void updateCart(int cart, float seconds);
+	void updatePace(float seconds);
 	float cartDistance(int cart) const;
 	glm::vec3 heroAt(int cart) const;
 	void resetRails();
@@ -186,6 +187,7 @@ private:
 	Story tale;
 	Combat fight;
 	Cart carts[SEAT_COUNT];
+	float pace = 1.0f;
 	std::vector<CombatEvent> pending;
 	std::vector<std::string> outbox;
 	NetRole netRole = NetRole::Alone;

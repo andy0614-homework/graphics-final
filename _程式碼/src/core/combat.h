@@ -239,6 +239,10 @@ private:
 	void advancePhase(float seconds, const Battlefield& field);
 	void spawnEnemies(float seconds, const Battlefield& field);
 	void spawn(const Battlefield& field, bool isTowerHunter);
+	void spawnType(const Battlefield& field, bool isTowerHunter, int type);
+	// Keep vultures over the lighthouse and at most one face-hugger.
+	// 燈塔上方常駐禿鷹，黏臉怪最多一隻。
+	void spawnRegulars(float seconds, const Battlefield& field);
 	void moveEnemies(float seconds, const Battlefield& field);
 	// The same field as seen by whoever this enemy is after.
 	// 以這隻敵人盯上的玩家為主角的戰場。
@@ -297,6 +301,8 @@ private:
 	float streakTime = 0.0f;
 	std::vector<float> beach;
 	int seaQuota = 0;
+	float circleWait = 0.0f;
+	float hugWait = 10.0f;
 	float seaWait = 0.0f;
 	float minionWait = 0.0f;
 	int lastLevel = 5;
