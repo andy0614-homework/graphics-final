@@ -171,6 +171,50 @@ void buildOctopus(Mesh& body, Mesh& arms) {
 	}
 }
 
+// Only the back and the tall fin break the surface; the tail sweeps.
+// 只有背部與高背鰭露出水面；尾巴左右擺。
+void buildShark(Mesh& body, Mesh& tail) {
+	const glm::vec4 back(0.36f, 0.45f, 0.56f, 0.15f);
+	const glm::vec4 tooth(0.96f, 0.95f, 0.9f, 0.3f);
+	body.addBall({0.0f, -0.05f, 0.1f}, {0.6f, 0.5f, 1.7f}, back);
+	addEyes(body, {0.0f, 0.3f, 1.35f}, 0.3f, 0.16f);
+	for (float x = -0.24f; x <= 0.24f; x += 0.16f) {
+		body.addBlock({x, -0.05f, 1.75f}, {0.08f, 0.16f, 0.08f}, tooth);
+	}
+	const glm::vec3 front(0.0f, 0.35f, 0.45f);
+	const glm::vec3 peak(0.0f, 1.55f, -0.45f);
+	const glm::vec3 rear(0.0f, 0.35f, -0.65f);
+	body.addTriangle(front, peak, rear, back);
+	body.addTriangle(rear, peak, front, back);
+	const glm::vec3 root(0.0f, 0.1f, -1.4f);
+	const glm::vec3 top(0.0f, 0.95f, -2.5f);
+	const glm::vec3 low(0.0f, 0.0f, -2.2f);
+	tail.addTriangle(root, top, low, back);
+	tail.addTriangle(low, top, root, back);
+}
+
+// A loud green parrot with huge eyes, made to fill your view.
+// 綠色大眼鸚鵡，專門塞滿你的視線。
+void buildParrot(Mesh& body, Mesh& wing) {
+	const glm::vec4 green(0.16f, 0.72f, 0.3f, 0.2f);
+	const glm::vec4 red(0.93f, 0.2f, 0.18f, 0.2f);
+	const glm::vec4 blue(0.15f, 0.4f, 0.9f, 0.2f);
+	addBird(body, wing, {green, red, blue, BEAK, 1.3f, 0.8f}, 0.3f);
+	body.addBeam({0.0f, 0.55f, 0.75f}, {0.0f, 0.25f, 1.05f}, 0.28f, BEAK);
+	body.addBeam({0.0f, 0.9f, 0.35f}, {0.0f, 1.45f, 0.0f}, 0.14f, red);
+}
+
+// Bald red head, dark body and very wide wings.
+// 禿紅頭、深色身體與很寬的翅膀。
+void buildVulture(Mesh& body, Mesh& wing) {
+	const glm::vec4 brown(0.22f, 0.14f, 0.12f, 0.08f);
+	const glm::vec4 skin(0.85f, 0.3f, 0.3f, 0.1f);
+	const glm::vec4 collar(0.93f, 0.9f, 0.82f, 0.1f);
+	addBird(body, wing, {brown, skin, brown, BEAK, 2.6f, 1.0f}, 0.15f);
+	body.addBall({0.0f, 0.25f, 0.3f}, {0.42f, 0.18f, 0.36f}, collar);
+	body.addBeam({0.0f, 0.55f, 0.75f}, {0.0f, 0.2f, 1.2f}, 0.18f, BEAK);
+}
+
 // The Gull King: a gull wearing a crown.
 // 海鷗王：戴皇冠的海鷗。
 void buildKing(Mesh& body, Mesh& wing) {
@@ -255,8 +299,14 @@ void buildCreature(int type, Mesh& body, Mesh& part) {
 		buildKing(body, part);
 	} else if (type == 6) {
 		buildCrab(body, part);
-	} else {
+	} else if (type == 7) {
 		buildOctopus(body, part);
+	} else if (type == 8) {
+		buildShark(body, part);
+	} else if (type == 9) {
+		buildParrot(body, part);
+	} else {
+		buildVulture(body, part);
 	}
 }
 
@@ -293,6 +343,27 @@ void buildPerson(Mesh& mesh, int index) {
 	// 舉手揮舞，方便看見。
 	mesh.addBeam({-0.3f, 0.3f, -0.6f}, {-0.75f, 1.25f, -0.8f}, 0.17f, SKIN);
 	mesh.addBeam({0.3f, 0.3f, -0.6f}, {0.75f, 1.25f, -0.8f}, 0.17f, SKIN);
+}
+
+void buildSwimmer(Mesh& mesh, int index) {
+	const glm::vec4 caps[3] = {
+	    {0.95f, 0.30f, 0.35f, 0.4f}, {0.98f, 0.80f, 0.20f, 0.4f}, {0.95f, 0.95f, 0.95f, 0.4f}};
+	const glm::vec4 ring(0.95f, 0.45f, 0.1f, 0.3f);
+	mesh.addBall({0.0f, 0.75f, 0.0f}, glm::vec3(0.4f), SKIN);
+	mesh.addBall({0.0f, 1.02f, -0.02f}, {0.43f, 0.22f, 0.43f}, caps[index % 3]);
+	for (float side : {-0.15f, 0.15f}) {
+		mesh.addBlock({side, 0.8f, 0.37f}, {0.09f, 0.12f, 0.06f}, PUPIL);
+	}
+	// Swim ring and two waving arms.
+	// 泳圈與揮動的雙手。
+	for (int i = 0; i < 8; ++i) {
+		const float from = 0.7854f * i;
+		const float to = from + 0.7854f;
+		mesh.addBeam({std::cos(from) * 0.75f, 0.2f, std::sin(from) * 0.75f},
+		             {std::cos(to) * 0.75f, 0.2f, std::sin(to) * 0.75f}, 0.32f, ring);
+	}
+	mesh.addBeam({-0.45f, 0.35f, 0.0f}, {-1.0f, 1.35f, 0.1f}, 0.17f, SKIN);
+	mesh.addBeam({0.45f, 0.35f, 0.0f}, {1.0f, 1.35f, 0.1f}, 0.17f, SKIN);
 }
 
 void buildSupportHand(Mesh& mesh) {

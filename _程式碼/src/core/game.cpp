@@ -74,7 +74,8 @@ void Game::update(float seconds) {
 	if (playMode == GameMode::Shooting) {
 		updateRails(seconds);
 		const glm::vec3 hero = heroPosition();
-		fight.update(seconds, {hero, hero - before, TOWER_TARGET});
+		const glm::vec3 ahead = trainFrame(SEAT_SPACING * ownSeat).forward;
+		fight.update(seconds, {hero, hero - before, TOWER_TARGET, ahead});
 	}
 }
 

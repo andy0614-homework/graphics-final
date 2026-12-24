@@ -96,6 +96,7 @@ private:
 	Mesh supplySign;
 	Mesh repairSign;
 	int railsRevision = 0;
+	float waveTime = 0.0f;
 	Mesh cars[core::SEAT_COUNT];
 	Mesh hero;
 	Mesh bodies[CREATURE_COUNT];

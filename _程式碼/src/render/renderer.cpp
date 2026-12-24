@@ -192,7 +192,11 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 	buildSupportHand(supportHand);
 	supportHand.upload();
 	for (int i = 0; i < core::BEACH_PEOPLE; ++i) {
-		buildPerson(people[i], i);
+		if (i < core::FIRST_SWIMMER) {
+			buildPerson(people[i], i);
+		} else {
+			buildSwimmer(people[i], i);
+		}
 		people[i].upload();
 	}
 	for (int layer = 0; layer < 3; ++layer) {
@@ -312,6 +316,7 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 			hero.draw();
 		}
 	}
+	waveTime = time;
 	drawCombat(game);
 
 	for (int i = 0; i < game.story().lampCount(); ++i) {
@@ -342,7 +347,11 @@ void Renderer::drawCreature(int type, glm::mat4 placed, float age) {
 	float size = CREATURE_SIZE;
 	if (type == core::BOSS_TYPE) {
 		size *= BOSS_SCALE;
-	} else if (type > core::BOSS_TYPE) {
+	} else if (type == core::HUGGER_TYPE) {
+		// Small, because it sits right in front of the eyes.
+		// 貼在眼前，所以做小一點。
+		size *= 0.55f;
+	} else if (type > core::BOSS_TYPE && type <= core::SHARK_TYPE) {
 		// Bigger so they can be spotted from the train.
 		// 放大，從列車上才看得到。
 		size *= 1.5f;
@@ -356,6 +365,11 @@ void Renderer::drawCreature(int type, glm::mat4 placed, float age) {
 		const glm::mat4 lifted =
 		    glm::translate(placed, glm::vec3(0.0f, 0.18f * std::abs(std::sin(age * 7.0f)), 0.0f));
 		sceneShader.set("uModel", lifted);
+		parts[type].draw();
+		return;
+	}
+	if (type == core::SHARK_TYPE) {
+		sceneShader.set("uModel", glm::rotate(placed, std::sin(age * 5.0f) * 0.3f, up));
 		parts[type].draw();
 		return;
 	}
@@ -413,7 +427,14 @@ void Renderer::drawCombat(const core::Game& game) {
 		const float turn =
 		    std::atan2(spot.x - game.towerPosition().x, spot.z - game.towerPosition().z);
 		const glm::mat4 placed = glm::translate(glm::mat4(1.0f), spot);
-		sceneShader.set("uModel", glm::scale(glm::rotate(placed, turn, up), glm::vec3(1.3f)));
+		glm::mat4 posed = glm::scale(glm::rotate(placed, turn, up), glm::vec3(1.3f));
+		if (index >= core::FIRST_SWIMMER) {
+			// Swimmers bob up and down.
+			// 泳客隨浪起伏。
+			const float bob = std::sin(waveTime * 2.0f + index) * 0.15f;
+			posed = glm::translate(posed, glm::vec3(0.0f, bob, 0.0f));
+		}
+		sceneShader.set("uModel", posed);
 		people[i].draw();
 	}
 	for (const Corpse& body : effects.corpses()) {

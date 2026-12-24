@@ -25,8 +25,8 @@
   },
   "combat": {
     "levels": 5,
-    "heroHealth": 100,
-    "towerHealth": 200,
+    "heroHealth": 140,
+    "towerHealth": 320,
     "weapons": [
       { "zh": "手槍", "en": "Pistol", "damage": 2, "interval": 0.28, "range": 160, "magazine": 12, "reload": 1.1 },
       { "zh": "狙擊槍", "en": "Sniper", "damage": 8, "interval": 1.1, "range": 320, "magazine": 5, "reload": 2.2 },
@@ -40,7 +40,10 @@
       { "zh": "烏鴉", "en": "Crow", "health": 6, "speed": 8, "damage": 9, "fromLevel": 1 },
       { "zh": "海鷗王", "en": "Gull King", "health": 36, "speed": 6, "damage": 14, "fromLevel": 1 },
       { "zh": "螃蟹", "en": "Crab", "health": 4, "speed": 2.2, "damage": 6, "fromLevel": 1 },
-      { "zh": "章魚", "en": "Octopus", "health": 8, "speed": 1.8, "damage": 9, "fromLevel": 2 }
+      { "zh": "章魚", "en": "Octopus", "health": 8, "speed": 1.8, "damage": 9, "fromLevel": 2 },
+      { "zh": "鯊魚", "en": "Shark", "health": 8, "speed": 3.2, "damage": 8, "fromLevel": 1 },
+      { "zh": "黏臉鸚鵡", "en": "Face parrot", "health": 2, "speed": 11, "damage": 3, "fromLevel": 1 },
+      { "zh": "盤旋禿鷹", "en": "Circling vulture", "health": 6, "speed": 9, "damage": 6, "fromLevel": 1 }
     ],
     "win": {
       "zh": "燈塔保住了，列車平安！",

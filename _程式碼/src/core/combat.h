@@ -44,6 +44,13 @@ constexpr int CROW_TYPE = 4;
 constexpr int BOSS_TYPE = 5;
 constexpr int CRAB_TYPE = 6;
 constexpr int OCTOPUS_TYPE = 7;
+constexpr int SHARK_TYPE = 8;
+// Clings in front of your face; only swatting it gets your view back.
+// 黏在臉前面，打掉才看得清楚。
+constexpr int HUGGER_TYPE = 9;
+// Circles around and dives now and then.
+// 繞圈盤旋，不時俯衝。
+constexpr int CIRCLER_TYPE = 10;
 
 // The lighthouse stands here and blocks both bullets and enemies.
 // 燈塔的位置；子彈與敵人都穿不過去。
@@ -59,7 +66,10 @@ float lighthouseDistance(const glm::vec3& origin, const glm::vec3& ray, float re
 // People on the lighthouse beach.
 // 燈塔沙灘上的遊客。
 constexpr int BEACH_PEOPLE = 6;
-constexpr float PERSON_HEALTH = 30.0f;
+// The first ones lie on the sand, the rest are swimming.
+// 前幾位躺在沙灘，其餘在海裡游泳。
+constexpr int FIRST_SWIMMER = 3;
+constexpr float PERSON_HEALTH = 45.0f;
 
 // Where one of them lies, given the lighthouse target point.
 // 依燈塔目標點算出某位遊客的位置。
@@ -128,6 +138,9 @@ struct Battlefield {
 	glm::vec3 hero;
 	glm::vec3 heroMoved;
 	glm::vec3 tower;
+	// The way the hero faces.
+	// 主角面向的方向。
+	glm::vec3 ahead{0.0f, 0.0f, 1.0f};
 };
 
 class Combat {
@@ -213,6 +226,11 @@ private:
 	// 把飛行物擋在塔身外面。
 	void keepOutOfTower(Enemy& enemy) const;
 	void spawnBoss(const Battlefield& field);
+	void moveHugger(Enemy& hugger, float seconds, const Battlefield& field);
+	void moveCircler(Enemy& bird, float seconds, const Battlefield& field);
+	// Damage the hero or the tower and tell the UI.
+	// 對主角或燈塔造成傷害並通知 UI。
+	void strike(const Enemy& enemy, bool isTower, const glm::vec3& spot);
 	void spawnSeaCreature(const Battlefield& field);
 	// Crawl to a person and bite until shot.
 	// 爬向遊客，不打掉就一直咬。
@@ -240,10 +258,10 @@ private:
 	CombatText win;
 	CombatText lose;
 	CombatPhase stage = CombatPhase::Rush;
-	float heroMax = 100.0f;
-	float towerMax = 200.0f;
-	float hero = 100.0f;
-	float tower = 200.0f;
+	float heroMax = 140.0f;
+	float towerMax = 320.0f;
+	float hero = 140.0f;
+	float tower = 320.0f;
 	float spawnWait = 2.0f;
 	float phaseTime = 0.0f;
 	float cooldown = 0.0f;

@@ -39,6 +39,18 @@ constexpr float BOSS_MINION_SECONDS = 10.0f;
 constexpr float BEACH_RADIUS = 10.6f;
 constexpr float BEACH_HEIGHT = 0.9f;
 constexpr float SURFACE_RADIUS = 23.0f;
+constexpr float SWIM_RADIUS = 19.0f;
+constexpr float SHARK_START = 36.0f;
+// Huggers sit this far in front of the face and nibble at this pace.
+// 黏臉怪停在臉前的距離與啃咬間隔。
+constexpr float HUG_DISTANCE = 3.2f;
+constexpr float HUG_REACH = 5.0f;
+constexpr float HUG_BITE_SECONDS = 1.5f;
+// Circlers orbit for a while, then dive.
+// 盤旋怪繞一陣子後俯衝。
+constexpr float ORBIT_RADIUS = 14.0f;
+constexpr float ORBIT_TURN = 0.9f;
+constexpr float ORBIT_SECONDS = 8.0f;
 constexpr float BITE_REACH = 2.0f;
 // A combo ends after this long without a kill or a jump.
 // 這麼久沒有擊落或跳躍，連擊就中斷。
@@ -50,10 +62,10 @@ constexpr float MISS_DAMAGE = 12.0f;
 // 岔路終點的獎勵。
 constexpr float SUPPLY_HEAL = 20.0f;
 constexpr float REPAIR_HEAL = 25.0f;
-constexpr float SEA_SPAWN_SECONDS = 5.0f;
+constexpr float SEA_SPAWN_SECONDS = 3.5f;
 
 bool isSeaType(int type) {
-	return type > BOSS_TYPE;
+	return type == CRAB_TYPE || type == OCTOPUS_TYPE || type == SHARK_TYPE;
 }
 
 CombatText readText(const Json& block, const CombatText& fallback) {
@@ -117,8 +129,13 @@ void Combat::keepOutOfTower(Enemy& enemy) const {
 
 glm::vec3 beachSpot(const glm::vec3& tower, int index) {
 	const float angle = 6.2831853f * index / BEACH_PEOPLE + 0.3f;
-	return {tower.x + std::cos(angle) * BEACH_RADIUS, BEACH_HEIGHT,
-	        tower.z + std::sin(angle) * BEACH_RADIUS};
+	float radius = BEACH_RADIUS;
+	float height = BEACH_HEIGHT;
+	if (index >= FIRST_SWIMMER) {
+		radius = SWIM_RADIUS;
+		height = 0.0f;
+	}
+	return {tower.x + std::cos(angle) * radius, height, tower.z + std::sin(angle) * radius};
 }
 
 // Order matters: the models in the renderer follow the same order.
@@ -135,7 +152,10 @@ Combat::Combat()
 	        {{"烏鴉", "Crow"}, 6.0f, 8.0f, 9.0f, 1.8f, 1},
 	        {{"海鷗王", "Gull King"}, 36.0f, 6.0f, 14.0f, 5.5f, 1},
 	        {{"螃蟹", "Crab"}, 4.0f, 2.2f, 6.0f, 3.0f, 1},
-	        {{"章魚", "Octopus"}, 8.0f, 1.8f, 9.0f, 3.2f, 2}},
+	        {{"章魚", "Octopus"}, 8.0f, 1.8f, 9.0f, 3.2f, 2},
+	        {{"鯊魚", "Shark"}, 8.0f, 3.2f, 8.0f, 3.0f, 1},
+	        {{"黏臉鸚鵡", "Face parrot"}, 2.0f, 11.0f, 3.0f, 1.3f, 1},
+	        {{"盤旋禿鷹", "Circling vulture"}, 6.0f, 9.0f, 6.0f, 2.2f, 1}},
       win{"燈塔保住了，列車平安！", "The lighthouse stands. The train is safe!"},
       lose{"守不住了……", "We could not hold them..."} {
 	beach.assign(BEACH_PEOPLE, PERSON_HEALTH);
@@ -246,7 +266,9 @@ float Combat::random() {
 int Combat::pickType() {
 	std::vector<int> unlocked;
 	for (size_t i = 0; i < types.size(); ++i) {
-		if (static_cast<int>(i) < BOSS_TYPE && types[i].fromLevel <= current) {
+		const int type = static_cast<int>(i);
+		const bool isFlier = type < BOSS_TYPE || type == HUGGER_TYPE || type == CIRCLER_TYPE;
+		if (isFlier && types[i].fromLevel <= current) {
 			unlocked.push_back(static_cast<int>(i));
 		}
 	}
@@ -268,6 +290,12 @@ void Combat::spawn(const Battlefield& field, bool isTowerHunter) {
 	}
 	const int type = pickType();
 	const float health = types[type].health;
+	// Huggers only ever want your face.
+	// 黏臉怪只找你的臉。
+	if (type == HUGGER_TYPE) {
+		isTowerHunter = false;
+		center = field.hero;
+	}
 	flock.push_back({nextId, type, center + around, health, random() * 3.0f, false, isTowerHunter,
 	                 0.0f, health, -1});
 	++nextId;
@@ -307,8 +335,11 @@ void Combat::spawnSeaCreature(const Battlefield& field) {
 	if (victim < 0) {
 		return;
 	}
+	const bool isSwimmer = victim >= FIRST_SWIMMER;
 	int type = CRAB_TYPE;
-	if (types[OCTOPUS_TYPE].fromLevel <= current && random() < 0.4f) {
+	if (isSwimmer) {
+		type = SHARK_TYPE;
+	} else if (types[OCTOPUS_TYPE].fromLevel <= current && random() < 0.4f) {
 		type = OCTOPUS_TYPE;
 	}
 	// Surface straight out to sea from the chosen person.
@@ -316,7 +347,11 @@ void Combat::spawnSeaCreature(const Battlefield& field) {
 	const glm::vec3 spot = beachSpot(field.tower, victim);
 	const glm::vec3 outward =
 	    glm::normalize(glm::vec3(spot.x - field.tower.x, 0.0f, spot.z - field.tower.z));
-	glm::vec3 start = spot + outward * (SURFACE_RADIUS - BEACH_RADIUS);
+	float reach = SURFACE_RADIUS - BEACH_RADIUS;
+	if (isSwimmer) {
+		reach = SHARK_START - SWIM_RADIUS;
+	}
+	glm::vec3 start = spot + outward * reach;
 	start.y = 0.0f;
 	const float health = types[type].health;
 	flock.push_back({nextId, type, start, health, 0.0f, false, false, 0.0f, health, victim});
@@ -324,9 +359,17 @@ void Combat::spawnSeaCreature(const Battlefield& field) {
 }
 
 void Combat::moveSeaCreature(Enemy& creature, float seconds, const Battlefield& field) {
+	const bool isShark = creature.type == SHARK_TYPE;
 	if (creature.victim < 0 || beach[creature.victim] <= 0.0f) {
-		creature.victim = pickPerson();
+		creature.victim = -1;
 		creature.windUp = 0.0f;
+		// Sharks stay in the water; the others stay on land.
+		// 鯊魚只咬游泳的，其餘只咬沙灘上的。
+		for (int i = 0; i < BEACH_PEOPLE; ++i) {
+			if (beach[i] > 0.0f && (i >= FIRST_SWIMMER) == isShark) {
+				creature.victim = i;
+			}
+		}
 	}
 	if (creature.victim < 0) {
 		return;
@@ -379,6 +422,80 @@ void Combat::moveBoss(Enemy& boss, float seconds, const Battlefield& field) {
 	}
 }
 
+void Combat::strike(const Enemy& enemy, bool isTower, const glm::vec3& spot) {
+	const float damage = types[enemy.type].damage;
+	CombatEventKind kind = CombatEventKind::HeroHit;
+	if (isTower) {
+		kind = CombatEventKind::TowerHit;
+		tower = std::max(tower - damage, 0.0f);
+	} else {
+		hero = std::max(hero - damage, 0.0f);
+		streak = 0;
+	}
+	events.push_back({kind, spot, enemy.position, enemy.type, damage, false});
+}
+
+void Combat::moveHugger(Enemy& hugger, float seconds, const Battlefield& field) {
+	hugger.position += field.heroMoved;
+	const glm::vec3 face = field.hero + field.ahead * HUG_DISTANCE + glm::vec3(0.0f, 0.5f, 0.0f);
+	const glm::vec3 to = face - hugger.position;
+	const float distance = glm::length(to);
+	if (distance > HUG_REACH) {
+		hugger.position += to / distance * types[hugger.type].speed * seconds;
+		return;
+	}
+	// Close enough: it clings and flutters in front of the eyes.
+	// 貼上來了：在眼前撲騰。
+	hugger.position += to * std::min(seconds * 8.0f, 1.0f);
+	hugger.position.y += std::sin(hugger.age * 11.0f) * seconds;
+	hugger.windUp += seconds;
+	if (hugger.windUp >= HUG_BITE_SECONDS) {
+		hugger.windUp = 0.0f;
+		strike(hugger, false, field.hero);
+	}
+}
+
+void Combat::moveCircler(Enemy& bird, float seconds, const Battlefield& field) {
+	glm::vec3 centre = field.tower;
+	float room = LIGHTHOUSE_RADIUS + HERO_REACH * 0.5f;
+	if (!bird.isTowerHunter) {
+		bird.position += field.heroMoved;
+		centre = field.hero;
+		room = HERO_REACH;
+	}
+	const glm::vec3 offset = bird.position - centre;
+	const float speed = types[bird.type].speed;
+	float distance = glm::length(glm::vec2(offset.x, offset.z));
+	// Age counts the orbit, then the dive; a hit sends it round again.
+	// 用年齡分盤旋與俯衝；命中後重新繞圈。
+	if (bird.age > ORBIT_SECONDS) {
+		if (distance <= room && std::abs(offset.y) < HERO_REACH) {
+			strike(bird, bird.isTowerHunter, centre);
+			bird.age = 0.0f;
+			return;
+		}
+		bird.position -= glm::normalize(offset) * speed * seconds;
+		return;
+	}
+	const float turn = ORBIT_TURN * seconds;
+	glm::vec2 flat(offset.x * std::cos(turn) - offset.z * std::sin(turn),
+	               offset.x * std::sin(turn) + offset.z * std::cos(turn));
+	if (distance > 0.001f) {
+		float wanted = std::max(distance - speed * seconds, ORBIT_RADIUS);
+		if (distance < ORBIT_RADIUS) {
+			wanted = std::min(distance + speed * seconds, ORBIT_RADIUS);
+		}
+		flat *= wanted / distance;
+	}
+	const float height = offset.y + (6.0f - offset.y) * std::min(seconds, 1.0f);
+	bird.position = centre + glm::vec3(flat.x, height, flat.y);
+	// Still far away means the circle has not started yet.
+	// 還很遠就先不開始倒數。
+	if (distance > ORBIT_RADIUS + 3.0f) {
+		bird.age = std::min(bird.age, 0.5f);
+	}
+}
+
 void Combat::spawnEnemies(float seconds, const Battlefield& field) {
 	if (stage == CombatPhase::Defend && quota == 0 && isBossWaiting) {
 		spawnBoss(field);
@@ -405,16 +522,16 @@ void Combat::spawnEnemies(float seconds, const Battlefield& field) {
 		return;
 	}
 	if (stage == CombatPhase::Rush) {
-		if (flock.size() < 3) {
+		if (flock.size() < 6) {
 			spawn(field, false);
 		}
-		spawnWait = 3.0f - 0.3f * current;
+		spawnWait = 1.8f - 0.2f * current;
 		return;
 	}
 	if (stage == CombatPhase::Defend && quota > 0) {
-		spawn(field, random() < 0.65f);
+		spawn(field, random() < 0.4f);
 		--quota;
-		spawnWait = std::max(2.4f - 0.25f * current, 1.2f);
+		spawnWait = std::max(1.5f - 0.15f * current, 0.7f);
 	}
 }
 
@@ -426,7 +543,7 @@ void Combat::advancePhase(float seconds, const Battlefield& field) {
 		const bool isNear = glm::length(away) < DEFEND_DISTANCE;
 		if ((isNear && phaseTime > RUSH_MIN_SECONDS) || phaseTime > RUSH_MAX_SECONDS) {
 			stage = CombatPhase::Defend;
-			quota = 4 + 3 * current;
+			quota = 8 + 3 * current;
 			seaQuota = 2 + current;
 			phaseTime = 0.0f;
 		}
@@ -444,8 +561,8 @@ void Combat::advancePhase(float seconds, const Battlefield& field) {
 	if (stage == CombatPhase::Cleared && phaseTime > CLEARED_SECONDS) {
 		// A short breather restores some health.
 		// 過關休息，回復部分血量。
-		hero = std::min(hero + heroMax * 0.3f, heroMax);
-		tower = std::min(tower + towerMax * 0.2f, towerMax);
+		hero = std::min(hero + heroMax * 0.6f, heroMax);
+		tower = std::min(tower + towerMax * 0.6f, towerMax);
 		startLevel(current + 1);
 	}
 }
@@ -462,6 +579,17 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 		}
 		if (enemy.type == BOSS_TYPE) {
 			moveBoss(enemy, seconds, field);
+			alive.push_back(enemy);
+			continue;
+		}
+		if (enemy.type == HUGGER_TYPE) {
+			moveHugger(enemy, seconds, field);
+			alive.push_back(enemy);
+			continue;
+		}
+		if (enemy.type == CIRCLER_TYPE) {
+			moveCircler(enemy, seconds, field);
+			keepOutOfTower(enemy);
 			alive.push_back(enemy);
 			continue;
 		}

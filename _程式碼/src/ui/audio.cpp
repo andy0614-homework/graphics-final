@@ -26,11 +26,11 @@ constexpr float CRY_RANGE = 30.0f;
 constexpr float CRY_REPEAT = 1.5f;
 constexpr float CRY_GAP = 0.22f;
 constexpr int CRY_VOICES = 2;
-constexpr int CRY_COUNT = 8;
+constexpr int CRY_COUNT = 11;
 // One recording per enemy type, same order as core::Combat.
 // 每種敵人一段錄音，順序同 core::Combat。
-const char* const CRY_NAMES[CRY_COUNT] = {"gull", "swift", "owl",    "eagle",
-                                          "crow", "king",  "splash", "splash"};
+const char* const CRY_NAMES[CRY_COUNT] = {"gull",   "swift",  "owl",    "eagle", "crow", "king",
+                                          "splash", "splash", "splash", "crow",  "eagle"};
 
 // Low-passed noise plus a sliding sine, shaped by one decaying envelope.
 // 低通雜訊加滑音正弦，套一個衰減包絡。

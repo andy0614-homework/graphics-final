@@ -134,20 +134,41 @@ void testCombat() {
 	int kills = 0;
 	int bosses = 0;
 	int highest = 1;
+	core::Battlefield ride = field;
 	for (int i = 0; i < 60 * 900; ++i) {
-		fight.update(1.0f / 60.0f, field);
-		highest = std::max(highest, fight.level());
-		if (!fight.enemies().empty()) {
-			// A player deals with whoever is closest first.
-			// 玩家會先打最近的。
-			glm::vec3 nearest = fight.enemies().front().position;
-			for (const core::Enemy& enemy : fight.enemies()) {
-				if (glm::length(enemy.position - field.hero) < glm::length(nearest - field.hero)) {
-					nearest = enemy.position;
-				}
-			}
-			fight.fire(field.hero, nearest - field.hero);
+		// The train goes round, so enemies cannot hide behind the tower forever.
+		// 列車繞行，敵人無法一直躲在燈塔後。
+		const float angle = i / 60.0f * 0.3f;
+		const glm::vec3 next(core::LIGHTHOUSE_X + std::cos(angle) * 30.0f, 10.0f,
+		                     core::LIGHTHOUSE_Z + std::sin(angle) * 30.0f);
+		ride.heroMoved = next - ride.hero;
+		if (i == 0) {
+			ride.heroMoved = glm::vec3(0.0f);
 		}
+		ride.hero = next;
+		fight.update(1.0f / 60.0f, ride);
+		highest = std::max(highest, fight.level());
+		// A player deals with the closest visible one, lighthouse attackers first.
+		// 玩家先打看得到的最近目標，攻塔的優先。
+		float best = 1000.0f;
+		glm::vec3 aim(0.0f);
+		for (const core::Enemy& enemy : fight.enemies()) {
+			const glm::vec3 to = enemy.position - ride.hero;
+			const float away = glm::length(to);
+			const float open = core::lighthouseDistance(ride.hero, to / away, away);
+			float urgency = away;
+			if (enemy.isTowerHunter) {
+				urgency -= 30.0f;
+			}
+			if (urgency < best && open >= away) {
+				best = urgency;
+				aim = to;
+			}
+		}
+		if (best < 1000.0f) {
+			fight.fire(ride.hero, aim);
+		}
+
 		for (const core::CombatEvent& event : fight.takeEvents()) {
 			if (event.kind == core::CombatEventKind::Kill) {
 				++kills;
