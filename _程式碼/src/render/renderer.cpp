@@ -15,6 +15,9 @@ namespace {
 constexpr float NEAR_PLANE = 0.5f;
 constexpr float FAR_PLANE = 700.0f;
 constexpr int CAR_COUNT = 3;
+// Models are built small and enlarged here.
+// 模型以小尺寸建立，繪製時放大。
+constexpr float CREATURE_SIZE = 1.5f;
 constexpr int SHADOW_SIZE = 2048;
 const glm::vec3 BEACON_POSITION(-4.0f, 26.3f, -34.0f);
 constexpr float CAR_SPACING = 4.1f;
@@ -127,11 +130,15 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 	}
 	buildHero(hero);
 	hero.upload();
-	buildGull(gullBody, gullWing);
-	gullBody.upload();
-	gullWing.upload();
-	buildOrb(orb);
-	orb.upload();
+	for (int i = 0; i < CREATURE_COUNT; ++i) {
+		buildCreature(i, bodies[i], parts[i]);
+		bodies[i].upload();
+		parts[i].upload();
+	}
+	for (int i = 0; i < WEAPON_COUNT; ++i) {
+		buildWeapon(i, weapons[i]);
+		weapons[i].upload();
+	}
 	for (int layer = 0; layer < 3; ++layer) {
 		buildDetail(details[layer], layer);
 		details[layer].upload();
@@ -243,38 +250,104 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 	}
 }
 
+void Renderer::drawCreature(int type, glm::mat4 placed, float age) {
+	const glm::vec3 up(0.0f, 1.0f, 0.0f);
+	const glm::vec3 nose(0.0f, 0.0f, 1.0f);
+	placed = glm::scale(placed, glm::vec3(CREATURE_SIZE));
+	sceneShader.set("uModel", placed);
+	bodies[type].draw();
+	if (type == 2) {
+		// Tentacles sway.
+		// 觸手擺動。
+		sceneShader.set("uModel", glm::rotate(placed, std::sin(age * 3.0f) * 0.25f, nose));
+		parts[type].draw();
+		return;
+	}
+	if (type == 3) {
+		sceneShader.set("uModel", glm::rotate(placed, age * 4.0f, up));
+		parts[type].draw();
+		return;
+	}
+	// Two wings or fins flapping in mirror.
+	// 兩片翅膀或鰭鏡像拍動。
+	const float flap = std::sin(age * 10.0f) * 0.55f;
+	sceneShader.set("uModel", glm::rotate(placed, flap, nose));
+	parts[type].draw();
+	const glm::mat4 mirrored = glm::scale(placed, glm::vec3(-1.0f, 1.0f, 1.0f));
+	sceneShader.set("uModel", glm::rotate(mirrored, flap, nose));
+	parts[type].draw();
+}
+
 void Renderer::drawCombat(const core::Game& game) {
 	if (game.mode() != core::GameMode::Shooting) {
 		return;
 	}
-	const glm::vec3 center = game.heroPosition();
-	const glm::mat3 basis = game.heroBasis();
 	const glm::vec3 up(0.0f, 1.0f, 0.0f);
-	const glm::vec3 nose(0.0f, 0.0f, 1.0f);
-	for (const core::Gull& gull : game.combat().gulls()) {
-		const glm::vec3 offset = basis * gull.offset;
-		// Face the train while diving, away from it while leaving.
-		// 俯衝時面向列車，離開時背向。
-		float turn = std::atan2(-offset.x, -offset.z);
-		if (gull.isLeaving) {
-			turn = std::atan2(offset.x, offset.z);
+	for (const core::Enemy& enemy : game.combat().enemies()) {
+		// Every flier faces what it is attacking.
+		// 每隻都面向自己的攻擊目標。
+		glm::vec3 goal = game.heroPosition();
+		if (enemy.isTowerHunter) {
+			goal = game.towerPosition();
 		}
-		glm::mat4 placed = glm::translate(glm::mat4(1.0f), center + offset);
-		placed = glm::scale(glm::rotate(placed, turn, up), glm::vec3(1.25f));
-		sceneShader.set("uModel", placed);
-		gullBody.draw();
+		const glm::vec3 to = goal - enemy.position;
+		const float turn = std::atan2(to.x, to.z);
+		const glm::mat4 placed = glm::translate(glm::mat4(1.0f), enemy.position);
+		drawCreature(enemy.type, glm::rotate(placed, turn, up), enemy.age);
+	}
+	for (const Corpse& body : effects.corpses()) {
+		const glm::mat4 placed = glm::translate(glm::mat4(1.0f), body.position);
+		drawCreature(body.type, glm::rotate(placed, body.spin, glm::vec3(0.8f, 0.2f, 0.56f)), 0.0f);
+	}
+}
 
-		const float flap = std::sin(gull.age * 9.0f) * 0.6f;
-		sceneShader.set("uModel", glm::rotate(placed, flap, nose));
-		gullWing.draw();
-		const glm::mat4 mirrored = glm::rotate(placed, 3.14159265f, up);
-		sceneShader.set("uModel", glm::rotate(mirrored, flap, nose));
-		gullWing.draw();
+void Renderer::drawEffects(const core::Game& game, const View& view) {
+	if (game.mode() != core::GameMode::Shooting) {
+		return;
 	}
-	for (const core::Shot& shot : game.combat().shots()) {
-		sceneShader.set("uModel", glm::translate(glm::mat4(1.0f), center + basis * shot.offset));
-		orb.draw();
+	sceneShader.use();
+	sceneShader.set("uClipPlane", glm::vec4(0.0f));
+	sceneShader.set("uModel", glm::mat4(1.0f));
+	effects.draw();
+	if (view.isScoped) {
+		return;
 	}
+	// The weapon is placed in camera space, lower right.
+	// 武器放在鏡頭座標的右下方。
+	const glm::vec3 forward = glm::normalize(view.target - view.eye);
+	const glm::vec3 right = glm::normalize(glm::cross(forward, view.up));
+	const glm::vec3 up = glm::cross(right, forward);
+	const glm::mat4 camera(glm::vec4(right, 0.0f), glm::vec4(up, 0.0f), glm::vec4(forward, 0.0f),
+	                       glm::vec4(view.eye, 1.0f));
+	const int held = game.combat().weaponIndex();
+	const float kick = effects.kick();
+	glm::mat4 placed = glm::translate(camera, glm::vec3(0.46f, -0.40f, 1.15f - 0.14f * kick));
+	// The shovel swings down, guns jump up.
+	// 鐵鏟向下揮，槍往上跳。
+	float tilt = -0.22f * kick;
+	if (held == 3) {
+		tilt = 1.5f * std::sin(kick * 3.14159265f) * kick;
+	}
+	placed = glm::rotate(placed, tilt, glm::vec3(1.0f, 0.0f, 0.0f));
+	placed = glm::rotate(placed, -0.1f, glm::vec3(0.0f, 1.0f, 0.0f));
+	sceneShader.set("uModel", glm::scale(placed, glm::vec3(0.42f)));
+	weapons[held].draw();
+}
+
+void Renderer::addEvents(const std::vector<core::CombatEvent>& events, const View& view) {
+	const glm::vec3 forward = glm::normalize(view.target - view.eye);
+	const glm::vec3 right = glm::normalize(glm::cross(forward, view.up));
+	const glm::vec3 muzzle =
+	    view.eye + forward * 2.0f + right * 0.55f - glm::cross(right, forward) * 0.4f;
+	effects.add(events, muzzle);
+}
+
+void Renderer::updateEffects(float seconds, bool isShooting) {
+	if (!isShooting) {
+		effects.clear();
+		return;
+	}
+	effects.update(seconds);
 }
 
 void Renderer::drawWater(const glm::mat4& viewProjection, const glm::vec3& eye, float time) {
@@ -315,7 +388,7 @@ void Renderer::drawBeams(const glm::mat4& viewProjection, float time) {
 void Renderer::drawShadowMap(const core::Game& game, float time) {
 	const glm::vec3 toSun = glm::normalize(glm::vec3(SUN_DIRECTION.x, 0.34f, SUN_DIRECTION.z));
 	const glm::vec3 center(0.0f, 0.0f, -10.0f);
-	lightViewProjection = glm::ortho(-100.0f, 100.0f, -100.0f, 100.0f, 10.0f, 420.0f) *
+	lightViewProjection = glm::ortho(-135.0f, 135.0f, -135.0f, 135.0f, 10.0f, 440.0f) *
 	                      glm::lookAt(center + toSun * 200.0f, center, glm::vec3(0.0f, 1.0f, 0.0f));
 
 	bindTexture(3, 0);
@@ -417,6 +490,7 @@ void Renderer::draw(const core::Game& game, const View& view, int width, int hei
 	waterShader.use();
 	waterShader.set("uWaveOctaves", quality.waveOctaves);
 	drawWater(viewProjection, view.eye, time);
+	drawEffects(game, view);
 	if (game.story().isComplete()) {
 		drawBeams(viewProjection, time);
 	}

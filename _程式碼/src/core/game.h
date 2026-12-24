@@ -53,13 +53,17 @@ public:
 	GameMode mode() const;
 	const Combat& combat() const;
 
+	// Where the attackers of the lighthouse are heading.
+	// 攻塔敵人的目標點。
+	glm::vec3 towerPosition() const;
+
+	// Combat events since the last call, for effects.
+	// 上次呼叫後的戰鬥事件，供特效使用。
+	std::vector<CombatEvent> takeCombatEvents();
+
 	// Where the main character sits, in the head car.
 	// 主角在車頭的位置。
 	glm::vec3 heroPosition() const;
-
-	// Local axes of the hero (right, world up, forward on the ground).
-	// 主角的局部座標軸（右、世界上方、水平前方）。
-	glm::mat3 heroBasis() const;
 
 	// Speed of the train right now.
 	// 列車目前的速度。
@@ -91,7 +95,9 @@ private:
 	Response applySettings(const std::string& body);
 	Response storyResponse() const;
 	Response combatResponse() const;
-	Response shootOrb(const std::string& body);
+	Response fireWeapon(const std::string& body);
+	Response selectWeapon(const std::string& body);
+	Response newTrack(const std::string& body);
 
 	// Faster downhill, slower uphill, changed gradually.
 	// 下坡快、上坡慢，且逐漸變化。

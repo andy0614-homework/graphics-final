@@ -24,17 +24,28 @@
     }
   },
   "combat": {
-    "gullsToWin": 15,
-    "gullHealth": 3,
+    "levels": 5,
     "heroHealth": 100,
-    "peckDamage": 10,
+    "towerHealth": 200,
+    "weapons": [
+      { "zh": "手槍", "en": "Pistol", "damage": 2, "interval": 0.28, "range": 160 },
+      { "zh": "狙擊槍", "en": "Sniper", "damage": 8, "interval": 1.1, "range": 320 },
+      { "zh": "步槍", "en": "Rifle", "damage": 1, "interval": 0.1, "range": 160 },
+      { "zh": "鐵鏟", "en": "Shovel", "damage": 6, "interval": 0.55, "range": 6 }
+    ],
+    "enemies": [
+      { "zh": "呆海鷗", "en": "Derp gull", "health": 4, "speed": 7, "damage": 8, "fromLevel": 1 },
+      { "zh": "飛魚", "en": "Flying fish", "health": 2, "speed": 12, "damage": 5, "fromLevel": 2 },
+      { "zh": "水母氣球", "en": "Jelly balloon", "health": 10, "speed": 4, "damage": 15, "fromLevel": 3 },
+      { "zh": "怪飛碟", "en": "Odd saucer", "health": 20, "speed": 5, "damage": 22, "fromLevel": 4 }
+    ],
     "win": {
-      "zh": "海鷗都回家了，列車平安！",
-      "en": "The gulls flew home. The train is safe!"
+      "zh": "燈塔保住了，列車平安！",
+      "en": "The lighthouse stands. The train is safe!"
     },
     "lose": {
-      "zh": "被啄得站不住了……",
-      "en": "Too many pecks..."
+      "zh": "守不住了……",
+      "en": "We could not hold them..."
     }
   },
   "lampSpots": [

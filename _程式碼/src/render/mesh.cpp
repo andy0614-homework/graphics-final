@@ -9,6 +9,22 @@
 
 namespace render {
 
+namespace {
+
+constexpr int BALL_RINGS = 5;
+constexpr int BALL_SIDES = 8;
+
+// Unit direction of one vertex of the ellipsoid.
+// 橢球某一頂點的單位方向。
+glm::vec3 ballDirection(int ring, int side) {
+	const float tilt = glm::pi<float>() * (static_cast<float>(ring) / BALL_RINGS - 0.5f);
+	const float turn = glm::two_pi<float>() * side / BALL_SIDES;
+	return glm::vec3(std::cos(tilt) * std::sin(turn), std::sin(tilt),
+	                 std::cos(tilt) * std::cos(turn));
+}
+
+}  // namespace
+
 void Mesh::addTriangle(const glm::vec3& a, const glm::vec3& b, const glm::vec3& c,
                        const glm::vec4& color) {
 	const glm::vec3 normal = glm::normalize(glm::cross(b - a, c - a));
@@ -74,6 +90,18 @@ void Mesh::addFrustum(const glm::vec3& base, float bottomRadius, float topRadius
 			continue;
 		}
 		addTriangle(lowB, lowA, top, color);
+	}
+}
+
+void Mesh::addBall(const glm::vec3& center, const glm::vec3& radii, const glm::vec4& color) {
+	// Few rings on purpose: the facets are part of the look.
+	// 刻意少分段，稜角是風格的一部分。
+	for (int i = 0; i < BALL_RINGS; ++i) {
+		for (int j = 0; j < BALL_SIDES; ++j) {
+			addQuad(center + radii * ballDirection(i, j), center + radii * ballDirection(i, j + 1),
+			        center + radii * ballDirection(i + 1, j + 1),
+			        center + radii * ballDirection(i + 1, j), color);
+		}
 	}
 }
 

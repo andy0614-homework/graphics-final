@@ -1,15 +1,46 @@
 // c++17 + dear imgui 1.93.1
-// Shooting mode interface: aiming, health bars, score and the result.
-// 射擊模式介面：瞄準、血條、分數與結果。
+// Shooting mode interface: crosshair, scope, health bars, damage numbers and result.
+// 射擊模式介面：準星、瞄準鏡、血條、傷害數字與結果。
 #pragma once
 
 #include "render/renderer.h"
 #include "ui/i18n.h"
 
+#include <string>
+#include <vector>
+
 namespace ui {
 
-// Shoot while the mouse is held, then draw bars, score and the crosshair.
-// 按住滑鼠連射，並畫血條、分數與準星。
-void drawCombatView(core::Game& game, const render::View& view, Language language, float scale);
+class CombatView {
+public:
+	// Remember events to show as numbers, kill messages and a red flash.
+	// 記下事件，顯示傷害數字、擊殺訊息與紅色閃光。
+	void add(const std::vector<core::CombatEvent>& events);
+
+	void draw(core::Game& game, const render::View& view, Language language, bool isAiming,
+	          float scale);
+
+private:
+	struct Number {
+		glm::vec3 position;
+		float damage;
+		double born;
+		bool isCritical;
+	};
+	struct Kill {
+		int type;
+		double born;
+		bool isCritical;
+		int streak;
+	};
+
+	void drawNumbers(const render::View& view, float scale);
+	void drawKills(const core::Game& game, Language language, float scale);
+	void drawFlash(float scale);
+
+	std::vector<Number> numbers;
+	std::vector<Kill> kills;
+	double hurtTime = -10.0;
+};
 
 }  // namespace ui

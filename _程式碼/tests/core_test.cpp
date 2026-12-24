@@ -103,25 +103,59 @@ void testStory() {
 	expect(story.line() != nullptr, "broken file explains itself");
 }
 
-// Gulls peck the hero; aimed orbs chase them away.
-// 海鷗會啄主角；瞄準的光彈能把牠們趕走。
+// Enemies hurt the hero and the tower; aimed sniping clears every level.
+// 敵人會打主角與燈塔；瞄準射擊能過完所有關卡。
 void testCombat() {
+	const core::Battlefield field{
+	    {0.0f, 10.0f, -60.0f}, {0.0f, 0.0f, 0.0f}, {-4.0f, 20.0f, -34.0f}};
 	core::Combat idle;
-	for (int i = 0; i < 60 * 120; ++i) {
-		idle.update(1.0f / 60.0f);
+	for (int i = 0; i < 60 * 200; ++i) {
+		idle.update(1.0f / 60.0f, field);
 	}
-	expect(idle.isHeroHurt() && idle.isLost(), "unopposed gulls win");
+	expect(idle.phase() == core::CombatPhase::Lost, "unopposed enemies win");
 
 	core::Combat fight;
-	for (int i = 0; i < 60 * 120; ++i) {
-		fight.update(1.0f / 60.0f);
-		if (!fight.gulls().empty()) {
-			const glm::vec3 spot = fight.gulls().back().offset;
-			fight.shoot(glm::vec3(0.0f), spot);
+	fight.selectWeapon(2);
+	int kills = 0;
+	int highest = 1;
+	for (int i = 0; i < 60 * 900; ++i) {
+		fight.update(1.0f / 60.0f, field);
+		highest = std::max(highest, fight.level());
+		if (!fight.enemies().empty()) {
+			fight.fire(field.hero, fight.enemies().front().position - field.hero);
+		}
+		for (const core::CombatEvent& event : fight.takeEvents()) {
+			if (event.kind == core::CombatEventKind::Kill) {
+				++kills;
+			}
 		}
 	}
-	expect(fight.isWon(), "aimed shots win");
+	expect(fight.phase() == core::CombatPhase::Won, "aimed shots win every level");
+	expect(highest == fight.levelCount() && kills > 30, "levels advance");
+	fight.selectWeapon(-1);
+	expect(fight.weaponIndex() == 3, "weapon index wraps");
 	expect(!fight.configure("{broken"), "broken combat block is rejected");
+}
+
+// A random loop stays smooth, long and above the sea.
+// 隨機軌道仍平滑、夠長、在海面上。
+void testRandomTrack() {
+	const core::Track first;
+	for (unsigned int seed = 1; seed < 40; ++seed) {
+		core::Track track;
+		track.randomize(seed);
+		expect(track.length() > first.length() * 1.2f, "random loop is larger");
+		for (const glm::vec3& point : track.points()) {
+			expect(point.y > 2.0f && point.y < 30.0f, "height in range");
+		}
+		const int count = static_cast<int>(track.points().size());
+		for (int i = 0; i < count; ++i) {
+			const float u = static_cast<float>(i);
+			const glm::vec3 before = track.frameAt(u - 0.0005f).forward;
+			const glm::vec3 after = track.frameAt(u + 0.0005f).forward;
+			expect(glm::dot(before, after) > 0.999f, "random loop continuity");
+		}
+	}
 }
 
 // The speed follows the slope and stays in a safe range.
@@ -139,15 +173,16 @@ void testSpeed() {
 	}
 	expect(slowest > 4.0f && fastest < 25.0f, "speed stays in range");
 	expect(fastest - slowest > 4.0f, "speed changes with the slope");
-	expect(game.handleRequest("POST", "/combat/shoot", "{}").code == 409, "no shot in story mode");
+	expect(game.handleRequest("POST", "/combat/fire", "{}").code == 409, "no shot in story mode");
 	expect(game.handleRequest("PUT", "/settings", "{\"mode\":1}").code == 200, "mode");
-	expect(game.handleRequest("POST", "/combat/shoot", "{}").code == 400, "bad shot body");
+	expect(game.handleRequest("POST", "/combat/fire", "{}").code == 400, "bad shot body");
 }
 
 }  // namespace
 
 int main() {
 	testCombat();
+	testRandomTrack();
 	testSpeed();
 	testStory();
 	testQuality();

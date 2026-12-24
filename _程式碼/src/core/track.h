@@ -22,6 +22,10 @@ public:
 	// 以預設的海島環線開始。
 	Track();
 
+	// Replace the loop with a large random one around the islands.
+	// 換成環繞群島的隨機大環線。
+	void randomize(unsigned int seed);
+
 	// Switch the curve type and rebuild the length table.
 	// 切換曲線類型並重建弧長表。
 	void setType(SplineType newType);

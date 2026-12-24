@@ -14,6 +14,9 @@ namespace {
 // 數值越大越跟手；防暈模式跟得較慢。
 constexpr float COMFORT_FOLLOW = 3.0f;
 constexpr float WILD_FOLLOW = 12.0f;
+constexpr float LOOK_SPEED = 0.0022f;
+constexpr float NORMAL_FIELD = 66.0f;
+constexpr float SCOPE_FIELD = 17.0f;
 const glm::vec3 WORLD_UP(0.0f, 1.0f, 0.0f);
 
 // Bank into the turn (only when comfort is off).
@@ -34,7 +37,7 @@ void Camera::orbit(float deltaX, float deltaY) {
 }
 
 void Camera::zoom(float wheel) {
-	radius = std::clamp(radius * (1.0f - wheel * 0.1f), 20.0f, 260.0f);
+	radius = std::clamp(radius * (1.0f - wheel * 0.1f), 20.0f, 340.0f);
 }
 
 void Camera::follow(const glm::vec3& wanted, float seconds, bool isComfort) {
@@ -70,7 +73,7 @@ render::View Camera::rideView(const core::Game& game, float seconds) {
 		up = bankedUp(game, head.forward);
 		field = std::clamp(64.0f + game.currentSpeed() * 1.5f, 66.0f, 96.0f);
 	}
-	return {eye, eye + heading * 10.0f - WORLD_UP, up, field, true};
+	return {eye, eye + heading * 10.0f - WORLD_UP, up, field, true, false};
 }
 
 // Follow from behind and to the side.
@@ -86,38 +89,66 @@ render::View Camera::chaseView(const core::Game& game, float seconds) {
 	if (!game.isComfort()) {
 		field = std::clamp(46.0f + game.currentSpeed() * 1.2f, 52.0f, 76.0f);
 	}
-	return {eye, middle.position + heading * 5.0f + WORLD_UP, WORLD_UP, field, false};
+	return {eye, middle.position + heading * 5.0f + WORLD_UP, WORLD_UP, field, false, false};
 }
 
-// Behind the hero, looking up at the incoming gulls.
-// 主角後上方，看向飛來的海鷗。
+void Camera::startAiming(const core::Game& game) {
+	const glm::vec3 forward = game.trainFrame(0.0f).forward;
+	aimYaw = std::atan2(forward.x, forward.z);
+	aimPitch = 0.1f;
+	isScoped = false;
+}
+
+void Camera::look(float deltaX, float deltaY) {
+	float speed = LOOK_SPEED;
+	if (isScoped) {
+		speed = LOOK_SPEED * SCOPE_FIELD / NORMAL_FIELD;
+	}
+	aimYaw -= deltaX * speed;
+	aimPitch = std::clamp(aimPitch - deltaY * speed, -1.0f, 1.3f);
+}
+
+void Camera::aimAt(const core::Game& game, const glm::vec3& point) {
+	const glm::vec3 to = glm::normalize(point - shootingView(game).eye);
+	aimYaw = std::atan2(to.x, to.z);
+	aimPitch = std::asin(to.y);
+}
+
+void Camera::setScoped(bool isOn) {
+	isScoped = isOn;
+}
+
+// Through the hero's eyes, aimed only by the mouse.
+// 主角第一人稱，只由滑鼠控制方向。
 render::View Camera::shootingView(const core::Game& game) const {
-	const glm::vec3 hero = game.heroPosition();
-	const glm::vec3 forward = game.heroBasis()[2];
-	glm::vec3 eye = hero - forward * 12.0f + WORLD_UP * 5.0f;
-	// Going downhill the rear cars sit higher; stay above them.
-	// 下坡時後車廂較高，鏡頭要在它們上方。
-	eye.y = std::max(eye.y, game.trainFrame(8.0f).position.y + 6.5f);
-	return {eye, hero + forward * 14.0f + WORLD_UP * 3.0f, WORLD_UP, 64.0f, false};
+	const glm::vec3 eye = game.heroPosition() + WORLD_UP * 0.8f;
+	const glm::vec3 aim(std::sin(aimYaw) * std::cos(aimPitch), std::sin(aimPitch),
+	                    std::cos(aimYaw) * std::cos(aimPitch));
+	float field = NORMAL_FIELD;
+	if (isScoped) {
+		field = SCOPE_FIELD;
+	}
+	return {eye, eye + aim * 10.0f, WORLD_UP, field, true, isScoped};
 }
 
 render::View Camera::view(const core::Game& game, float seconds) {
+	if (game.mode() == core::GameMode::Shooting) {
+		return shootingView(game);
+	}
 	if (mode == CameraMode::Ride) {
 		return rideView(game, seconds);
 	}
 	if (mode == CameraMode::Chase) {
-		if (game.mode() == core::GameMode::Shooting) {
-			return shootingView(game);
-		}
 		return chaseView(game, seconds);
 	}
 	if (mode == CameraMode::Top) {
-		return {{0.0f, 190.0f, -5.0f}, {0.0f, 0.0f, -5.0f}, {0.0f, 0.0f, -1.0f}, 45.0f, false};
+		return {
+		    {0.0f, 280.0f, -8.0f}, {0.0f, 0.0f, -8.0f}, {0.0f, 0.0f, -1.0f}, 45.0f, false, false};
 	}
 	const glm::vec3 center(0.0f, 8.0f, -8.0f);
 	const glm::vec3 offset(std::sin(yaw) * std::cos(pitch), std::sin(pitch),
 	                       std::cos(yaw) * std::cos(pitch));
-	return {center + offset * radius, center, WORLD_UP, 48.0f, false};
+	return {center + offset * radius, center, WORLD_UP, 48.0f, false, false};
 }
 
 }  // namespace ui

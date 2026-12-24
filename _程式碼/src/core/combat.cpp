@@ -1,6 +1,6 @@
 // c++17 + glm 1.0.3 + nlohmann/json 3.12.0
-// Gull behaviour, orbs and health.
-// 海鷗行為、光彈與血量。
+// Levels, enemies and weapons.
+// 關卡、敵人與武器。
 #include "core/combat.h"
 
 #include "core/log.h"
@@ -14,40 +14,85 @@ namespace {
 
 using Json = nlohmann::json;
 
-constexpr float GULL_SPEED = 6.5f;
-constexpr float LEAVE_SPEED = 14.0f;
-constexpr float LEAVE_DISTANCE = 40.0f;
-constexpr float PECK_REACH = 1.4f;
-constexpr float ORB_SPEED = 70.0f;
-constexpr float ORB_LIFE = 1.2f;
-constexpr float HIT_REACH = 1.3f;
-// How close the aim ray must pass for the orb to home in.
-// 瞄準射線離海鷗多近就自動追蹤。
-constexpr float AIM_ASSIST = 2.4f;
-constexpr float SHOT_COOLDOWN = 0.22f;
-constexpr float FREE_AIM_RANGE = 45.0f;
+// A rush lasts at least this long and at most this long.
+// 衝刺階段的最短與最長秒數。
+constexpr float RUSH_MIN_SECONDS = 8.0f;
+constexpr float RUSH_MAX_SECONDS = 30.0f;
+constexpr float CLEARED_SECONDS = 3.0f;
+// Horizontal distance from the lighthouse where the defence starts.
+// 離燈塔多近（水平距離）開始守塔。
+constexpr float DEFEND_DISTANCE = 45.0f;
+// Enemies strike from arm's length so they never fill the screen.
+// 敵人在一段距離外攻擊，不會糊住整個畫面。
+constexpr float HERO_REACH = 4.5f;
+constexpr float TOWER_REACH = 3.5f;
+constexpr float CRITICAL_BONUS = 2.0f;
+constexpr float MELEE_CONE = 0.55f;
 
-CombatText readText(const Json& block, const char* key, const CombatText& fallback) {
-	if (!block.contains(key)) {
-		return fallback;
-	}
-	return {block.at(key).at("zh").get<std::string>(), block.at(key).at("en").get<std::string>()};
+CombatText readText(const Json& block, const CombatText& fallback) {
+	return {block.value("zh", fallback.chinese), block.value("en", fallback.english)};
+}
+
+Weapon readWeapon(const Json& item, const Weapon& base) {
+	Weapon weapon = base;
+	weapon.name = readText(item, base.name);
+	weapon.damage = item.value("damage", base.damage);
+	weapon.interval = item.value("interval", base.interval);
+	weapon.range = item.value("range", base.range);
+	return weapon;
+}
+
+EnemyType readEnemy(const Json& item, const EnemyType& base) {
+	EnemyType type = base;
+	type.name = readText(item, base.name);
+	type.health = item.value("health", base.health);
+	type.speed = item.value("speed", base.speed);
+	type.damage = item.value("damage", base.damage);
+	type.fromLevel = item.value("fromLevel", base.fromLevel);
+	return type;
 }
 
 }  // namespace
 
+// Order matters: the models in the renderer follow the same order.
+// 順序固定：renderer 的模型依同樣順序。
+Combat::Combat()
+    : arsenal{{{"手槍", "Pistol"}, 2.0f, 0.28f, 160.0f, false, false},
+              {{"狙擊槍", "Sniper"}, 8.0f, 1.1f, 320.0f, false, false},
+              {{"步槍", "Rifle"}, 1.0f, 0.1f, 160.0f, true, false},
+              {{"鐵鏟", "Shovel"}, 6.0f, 0.55f, 6.0f, false, true}},
+      types{{{"呆海鷗", "Derp gull"}, 4.0f, 7.0f, 8.0f, 1.9f, 1},
+            {{"飛魚", "Flying fish"}, 2.0f, 12.0f, 5.0f, 1.4f, 2},
+            {{"水母氣球", "Jelly balloon"}, 10.0f, 4.0f, 15.0f, 2.6f, 3},
+            {{"怪飛碟", "Odd saucer"}, 20.0f, 5.0f, 22.0f, 3.2f, 4}},
+      win{"燈塔保住了，列車平安！", "The lighthouse stands. The train is safe!"},
+      lose{"守不住了……", "We could not hold them..."} {
+}
+
+void Combat::readConfig(const std::string& storyText) {
+	const Json file = Json::parse(storyText);
+	if (!file.contains("combat")) {
+		return;
+	}
+	const Json& block = file.at("combat");
+	heroMax = block.value("heroHealth", heroMax);
+	towerMax = block.value("towerHealth", towerMax);
+	lastLevel = block.value("levels", lastLevel);
+	const Json weaponList = block.value("weapons", Json::array());
+	for (size_t i = 0; i < weaponList.size() && i < arsenal.size(); ++i) {
+		arsenal[i] = readWeapon(weaponList.at(i), arsenal[i]);
+	}
+	const Json enemyList = block.value("enemies", Json::array());
+	for (size_t i = 0; i < enemyList.size() && i < types.size(); ++i) {
+		types[i] = readEnemy(enemyList.at(i), types[i]);
+	}
+	win = readText(block.value("win", Json::object()), win);
+	lose = readText(block.value("lose", Json::object()), lose);
+}
+
 bool Combat::configure(const std::string& storyText) {
 	try {
-		const Json file = Json::parse(storyText);
-		if (file.contains("combat")) {
-			const Json& block = file.at("combat");
-			maxHealth = block.value("heroHealth", maxHealth);
-			peckDamage = block.value("peckDamage", peckDamage);
-			gullHealth = block.value("gullHealth", gullHealth);
-			gullsToWin = block.value("gullsToWin", gullsToWin);
-			win = readText(block, "win", win);
-			lose = readText(block, "lose", lose);
-		}
+		readConfig(storyText);
 	} catch (const Json::exception& error) {
 		LOG_WARN(std::string("story.json combat block: ") + error.what());
 		return false;
@@ -57,12 +102,20 @@ bool Combat::configure(const std::string& storyText) {
 }
 
 void Combat::reset() {
-	flock.clear();
-	orbs.clear();
-	health = maxHealth;
-	spawnWait = 1.0f;
+	hero = heroMax;
+	tower = towerMax;
 	cooldown = 0.0f;
-	chased = 0;
+	events.clear();
+	startLevel(1);
+}
+
+void Combat::startLevel(int number) {
+	current = number;
+	flock.clear();
+	stage = CombatPhase::Rush;
+	phaseTime = 0.0f;
+	spawnWait = 2.0f;
+	quota = 0;
 }
 
 float Combat::random() {
@@ -71,150 +124,253 @@ float Combat::random() {
 	return value - std::floor(value);
 }
 
-void Combat::spawn() {
-	const float ahead = 14.0f + random() * 18.0f;
-	const float across = (random() - 0.5f) * 44.0f;
-	const float high = 7.0f + random() * 9.0f;
-	const glm::vec3 offset(across, high, ahead);
-	flock.push_back({nextId, offset, gullHealth, random() * 3.0f, false, false});
+// Newer, stranger types appear as the levels go up.
+// 關卡越高，出現越多奇怪的種類。
+int Combat::pickType() {
+	int unlocked = 0;
+	for (const EnemyType& type : types) {
+		if (type.fromLevel <= current) {
+			++unlocked;
+		}
+	}
+	return std::min(static_cast<int>(random() * unlocked), std::max(unlocked - 1, 0));
+}
+
+void Combat::spawn(const Battlefield& field, bool isTowerHunter) {
+	const float angle = random() * 6.2831853f;
+	const float distance = 26.0f + random() * 12.0f;
+	const glm::vec3 around(std::cos(angle) * distance, 5.0f + random() * 12.0f,
+	                       std::sin(angle) * distance);
+	glm::vec3 center = field.hero;
+	if (isTowerHunter) {
+		center = field.tower;
+	}
+	const int type = pickType();
+	flock.push_back(
+	    {nextId, type, center + around, types[type].health, random() * 3.0f, false, isTowerHunter});
 	++nextId;
 }
 
-void Combat::update(float seconds) {
-	if (isWon() || isLost()) {
+void Combat::spawnEnemies(float seconds, const Battlefield& field) {
+	spawnWait -= seconds;
+	if (spawnWait > 0.0f) {
 		return;
 	}
+	if (stage == CombatPhase::Rush) {
+		if (flock.size() < 3) {
+			spawn(field, false);
+		}
+		spawnWait = 3.0f - 0.3f * current;
+		return;
+	}
+	if (stage == CombatPhase::Defend && quota > 0) {
+		spawn(field, random() < 0.65f);
+		--quota;
+		spawnWait = std::max(2.4f - 0.25f * current, 1.2f);
+	}
+}
+
+void Combat::advancePhase(float seconds, const Battlefield& field) {
+	phaseTime += seconds;
+	if (stage == CombatPhase::Rush) {
+		glm::vec3 away = field.hero - field.tower;
+		away.y = 0.0f;
+		const bool isNear = glm::length(away) < DEFEND_DISTANCE;
+		if ((isNear && phaseTime > RUSH_MIN_SECONDS) || phaseTime > RUSH_MAX_SECONDS) {
+			stage = CombatPhase::Defend;
+			quota = 4 + 3 * current;
+			phaseTime = 0.0f;
+		}
+		return;
+	}
+	if (stage == CombatPhase::Defend && quota == 0 && flock.empty()) {
+		stage = CombatPhase::Cleared;
+		phaseTime = 0.0f;
+		if (current >= lastLevel) {
+			stage = CombatPhase::Won;
+		}
+		return;
+	}
+	if (stage == CombatPhase::Cleared && phaseTime > CLEARED_SECONDS) {
+		// A short breather restores some health.
+		// 過關休息，回復部分血量。
+		hero = std::min(hero + heroMax * 0.3f, heroMax);
+		tower = std::min(tower + towerMax * 0.2f, towerMax);
+		startLevel(current + 1);
+	}
+}
+
+void Combat::moveEnemies(float seconds, const Battlefield& field) {
+	std::vector<Enemy> alive;
+	for (Enemy& enemy : flock) {
+		const EnemyType& type = types[enemy.type];
+		enemy.age += seconds;
+		glm::vec3 goal = field.tower;
+		float reach = TOWER_REACH;
+		if (!enemy.isTowerHunter) {
+			// Train hunters ride along with the train while closing in.
+			// 追列車的敵人一邊跟著列車移動一邊逼近。
+			enemy.position += field.heroMoved;
+			goal = field.hero;
+			reach = HERO_REACH;
+		}
+		const glm::vec3 toGoal = goal - enemy.position;
+		if (glm::length(toGoal) < reach) {
+			CombatEventKind kind = CombatEventKind::HeroHit;
+			if (enemy.isTowerHunter) {
+				kind = CombatEventKind::TowerHit;
+				tower = std::max(tower - type.damage, 0.0f);
+			} else {
+				hero = std::max(hero - type.damage, 0.0f);
+			}
+			events.push_back({kind, goal, enemy.position, enemy.type, type.damage, false});
+			continue;
+		}
+		const float speed = type.speed * (1.0f + 0.08f * (current - 1));
+		enemy.position += glm::normalize(toGoal) * speed * seconds;
+		enemy.position.y += std::sin(enemy.age * 3.0f) * 1.6f * seconds;
+		alive.push_back(enemy);
+	}
+	flock = alive;
+}
+
+void Combat::update(float seconds, const Battlefield& field) {
 	cooldown = std::max(cooldown - seconds, 0.0f);
-
-	// The flock grows and arrives faster as gulls are chased away.
-	// 趕走越多，海鷗來得越快越多。
-	const float progress = static_cast<float>(chased) / std::max(gullsToWin, 1);
-	const int limit = 3 + static_cast<int>(progress * 3.0f);
-	spawnWait -= seconds;
-	if (spawnWait <= 0.0f && static_cast<int>(flock.size()) < limit) {
-		spawn();
-		spawnWait = 2.2f - progress;
+	if (stage == CombatPhase::Won || stage == CombatPhase::Lost) {
+		return;
 	}
-	moveShots(seconds);
-	moveGulls(seconds);
+	advancePhase(seconds, field);
+	spawnEnemies(seconds, field);
+	moveEnemies(seconds, field);
+	if (hero <= 0.0f || tower <= 0.0f) {
+		stage = CombatPhase::Lost;
+	}
 }
 
-void Combat::moveGulls(float seconds) {
-	for (Gull& gull : flock) {
-		gull.age += seconds;
-		const float distance = glm::length(gull.offset);
-		const glm::vec3 away = gull.offset / std::max(distance, 0.001f);
-		if (gull.isLeaving) {
-			const glm::vec3 flee = glm::normalize(away + glm::vec3(0.0f, 1.0f, 0.0f));
-			gull.offset += flee * LEAVE_SPEED * seconds;
-			continue;
-		}
-		gull.offset -= away * GULL_SPEED * seconds;
-		gull.offset.y += std::sin(gull.age * 3.0f) * 1.5f * seconds;
-		if (glm::length(gull.offset) < PECK_REACH) {
-			health = std::max(health - peckDamage, 0.0f);
-			gull.isLeaving = true;
+// Nearest enemy crossed by the ray; the upper part of a body is the head.
+// 射線碰到的最近敵人；身體上半部算頭部。
+int Combat::pickTarget(const glm::vec3& origin, const glm::vec3& ray, float& distance,
+                       bool& isCritical) const {
+	int target = -1;
+	for (size_t i = 0; i < flock.size(); ++i) {
+		const float radius = types[flock[i].type].radius;
+		const float along = glm::dot(flock[i].position - origin, ray);
+		const glm::vec3 offset = origin + ray * along - flock[i].position;
+		if (along > 0.0f && along < distance && glm::length(offset) < radius) {
+			distance = along;
+			target = static_cast<int>(i);
+			isCritical = offset.y > radius * 0.35f;
 		}
 	}
-	const auto isGone = [](const Gull& gull) {
-		return gull.isLeaving && glm::length(gull.offset) > LEAVE_DISTANCE;
-	};
-	flock.erase(std::remove_if(flock.begin(), flock.end(), isGone), flock.end());
+	return target;
 }
 
-Gull* Combat::findGull(int id) {
-	for (Gull& gull : flock) {
-		if (gull.id == id && !gull.isLeaving) {
-			return &gull;
-		}
+void Combat::damageEnemy(size_t index, float damage, const glm::vec3& spot, bool isCritical) {
+	Enemy& enemy = flock[index];
+	enemy.isHurt = true;
+	enemy.health -= damage;
+	CombatEventKind kind = CombatEventKind::Hit;
+	if (enemy.health <= 0.0f) {
+		kind = CombatEventKind::Kill;
 	}
-	return nullptr;
-}
-
-void Combat::moveShots(float seconds) {
-	for (Shot& shot : orbs) {
-		shot.life -= seconds;
-		Gull* gull = findGull(shot.target);
-		if (gull != nullptr) {
-			shot.direction = glm::normalize(gull->offset - shot.offset);
-		}
-		shot.offset += shot.direction * ORB_SPEED * seconds;
-		if (gull == nullptr || glm::length(gull->offset - shot.offset) > HIT_REACH) {
-			continue;
-		}
-		shot.life = 0.0f;
-		gull->isHurt = true;
-		gull->health -= 1.0f;
-		if (gull->health <= 0.0f) {
-			gull->isLeaving = true;
-			++chased;
-		}
+	events.push_back({kind, spot, enemy.position, enemy.type, damage, isCritical});
+	if (kind == CombatEventKind::Kill) {
+		flock.erase(flock.begin() + static_cast<std::ptrdiff_t>(index));
 	}
-	const auto isSpent = [](const Shot& shot) { return shot.life <= 0.0f; };
-	orbs.erase(std::remove_if(orbs.begin(), orbs.end(), isSpent), orbs.end());
 }
 
-bool Combat::shoot(const glm::vec3& rayOrigin, const glm::vec3& rayDirection) {
-	if (cooldown > 0.0f || isWon() || isLost() || glm::length(rayDirection) < 0.001f) {
+bool Combat::fire(const glm::vec3& origin, const glm::vec3& direction) {
+	const bool isOver = stage == CombatPhase::Won || stage == CombatPhase::Lost;
+	if (cooldown > 0.0f || isOver || glm::length(direction) < 0.001f) {
 		return false;
 	}
-	cooldown = SHOT_COOLDOWN;
-	const glm::vec3 ray = glm::normalize(rayDirection);
-
-	int target = -1;
-	float best = AIM_ASSIST;
-	for (const Gull& gull : flock) {
-		const float along = glm::dot(gull.offset - rayOrigin, ray);
-		const float miss = glm::length(gull.offset - (rayOrigin + ray * along));
-		if (!gull.isLeaving && along > 0.0f && miss < best) {
-			best = miss;
-			target = gull.id;
+	const Weapon& weapon = arsenal[held];
+	cooldown = weapon.interval;
+	const glm::vec3 ray = glm::normalize(direction);
+	float distance = weapon.range;
+	bool isCritical = false;
+	int target = pickTarget(origin, ray, distance, isCritical);
+	if (weapon.isMelee) {
+		// A swing also catches anything close in front.
+		// 揮鏟也會打到正前方貼近的敵人。
+		for (size_t i = 0; i < flock.size(); ++i) {
+			const glm::vec3 to = flock[i].position - origin;
+			const bool isInFront = glm::dot(glm::normalize(to), ray) > MELEE_CONE;
+			if (target < 0 && isInFront && glm::length(to) < weapon.range) {
+				target = static_cast<int>(i);
+				distance = glm::length(to);
+			}
 		}
 	}
-	const glm::vec3 aim = rayOrigin + ray * FREE_AIM_RANGE;
-	const glm::vec3 hand(0.0f, 0.6f, 0.0f);
-	orbs.push_back({hand, glm::normalize(aim - hand), target, ORB_LIFE});
+	const glm::vec3 spot = origin + ray * distance;
+	events.push_back({CombatEventKind::Shot, spot, origin, held, 0.0f, false});
+	if (target >= 0) {
+		float damage = weapon.damage;
+		if (isCritical) {
+			damage *= CRITICAL_BONUS;
+		}
+		damageEnemy(static_cast<size_t>(target), damage, spot, isCritical);
+	}
 	return true;
 }
 
-const std::vector<Gull>& Combat::gulls() const {
+void Combat::selectWeapon(int index) {
+	const int count = static_cast<int>(arsenal.size());
+	held = (index % count + count) % count;
+}
+
+std::vector<CombatEvent> Combat::takeEvents() {
+	std::vector<CombatEvent> taken;
+	taken.swap(events);
+	return taken;
+}
+
+const std::vector<Enemy>& Combat::enemies() const {
 	return flock;
 }
 
-const std::vector<Shot>& Combat::shots() const {
-	return orbs;
+const std::vector<Weapon>& Combat::weapons() const {
+	return arsenal;
+}
+
+const std::vector<EnemyType>& Combat::enemyTypes() const {
+	return types;
+}
+
+int Combat::weaponIndex() const {
+	return held;
+}
+
+CombatPhase Combat::phase() const {
+	return stage;
+}
+
+int Combat::level() const {
+	return current;
+}
+
+int Combat::levelCount() const {
+	return lastLevel;
+}
+
+int Combat::remaining() const {
+	return quota + static_cast<int>(flock.size());
 }
 
 float Combat::heroHealth() const {
-	return health;
+	return hero;
 }
 
 float Combat::heroMaxHealth() const {
-	return maxHealth;
+	return heroMax;
 }
 
-float Combat::gullMaxHealth() const {
-	return gullHealth;
+float Combat::towerHealth() const {
+	return tower;
 }
 
-bool Combat::isHeroHurt() const {
-	return health < maxHealth;
-}
-
-int Combat::repelled() const {
-	return chased;
-}
-
-int Combat::goal() const {
-	return gullsToWin;
-}
-
-bool Combat::isWon() const {
-	return chased >= gullsToWin;
-}
-
-bool Combat::isLost() const {
-	return health <= 0.0f;
+float Combat::towerMaxHealth() const {
+	return towerMax;
 }
 
 const CombatText& Combat::winText() const {

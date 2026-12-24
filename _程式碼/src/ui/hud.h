@@ -5,8 +5,10 @@
 
 #include "core/game.h"
 #include "ui/camera.h"
+#include "ui/combat_view.h"
 #include "ui/dialog.h"
 #include "ui/i18n.h"
+#include "ui/shooter.h"
 #include "ui/style_menu.h"
 
 #include <filesystem>
@@ -25,7 +27,8 @@ enum class Action {
 	ToggleLanguage,
 	Interact,
 	NextStyle,
-	NextMode
+	NextMode,
+	ReleaseCursor
 };
 
 class Hud {
@@ -41,6 +44,14 @@ public:
 	// Carry out one action.
 	// 執行一個動作。
 	void apply(Action action, core::Game& game, Camera& camera);
+
+	// Mouse-look of the shooting mode.
+	// 射擊模式的滑鼠瞄準。
+	Shooter shooter;
+
+	// Damage numbers and kill messages.
+	// 傷害數字與擊殺訊息。
+	CombatView combatView;
 
 	// Show the style arc menu at start (screenshots).
 	// 啟動時展開風格選單（截圖用）。

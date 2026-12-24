@@ -21,7 +21,11 @@ constexpr float LAMP_SIDE = 3.4f;
 
 // Height above the highest rail, used so the speed never reaches zero.
 // 高於最高軌道的高度，讓速度不會歸零。
-constexpr float ENERGY_TOP = 25.0f;
+constexpr float ENERGY_TOP = 30.0f;
+// Crawl while defending, so aiming stays comfortable.
+// 守塔時慢速前進，瞄準才不暈。
+constexpr float DEFEND_SPEED = 3.5f;
+const glm::vec3 TOWER_TARGET(-4.0f, 20.0f, -34.0f);
 constexpr float REFERENCE_SPEED = 11.0f;
 constexpr float SOFT_GRAVITY = 6.0f;
 constexpr float SOFT_ACCELERATION = 4.5f;
@@ -36,22 +40,23 @@ void Game::update(float seconds) {
 	if (!isRunning) {
 		return;
 	}
+	const glm::vec3 before = heroPosition();
 	updateSpeed(seconds);
-	if (playMode == GameMode::Shooting) {
-		fight.update(seconds);
-	}
 
 	const float step = velocity * throttle * seconds;
 	if (isArcLength) {
 		distance = std::fmod(distance + step, coaster.length());
 		parameter = coaster.parameterAt(distance);
-		return;
+	} else {
+		// Without arc-length, the parameter advances evenly instead.
+		// 關閉弧長時，改為參數等速前進。
+		const float count = static_cast<float>(coaster.points().size());
+		parameter = std::fmod(parameter + step * count / coaster.length(), count);
 	}
-
-	// Without arc-length, the parameter advances evenly instead.
-	// 關閉弧長時，改為參數等速前進。
-	const float count = static_cast<float>(coaster.points().size());
-	parameter = std::fmod(parameter + step * count / coaster.length(), count);
+	if (playMode == GameMode::Shooting) {
+		const glm::vec3 hero = heroPosition();
+		fight.update(seconds, {hero, hero - before, TOWER_TARGET});
+	}
 }
 
 const Track& Game::track() const {
@@ -72,7 +77,10 @@ void Game::updateSpeed(float seconds) {
 	// Energy conservation: height turns into speed.
 	// 能量守恆：高度換成速度。
 	const float drop = std::max(ENERGY_TOP - trainFrame(0.0f).position.y, 0.0f);
-	const float wanted = speed / REFERENCE_SPEED * std::sqrt(16.0f + 2.0f * gravity * drop);
+	float wanted = speed / REFERENCE_SPEED * std::sqrt(16.0f + 2.0f * gravity * drop);
+	if (playMode == GameMode::Shooting && fight.phase() != CombatPhase::Rush) {
+		wanted = DEFEND_SPEED;
+	}
 	const float change = limit * seconds;
 	velocity += std::clamp(wanted - velocity, -change, change);
 }
@@ -123,11 +131,12 @@ glm::vec3 Game::heroPosition() const {
 	return head.position + head.up * 2.2f;
 }
 
-glm::mat3 Game::heroBasis() const {
-	const glm::vec3 up(0.0f, 1.0f, 0.0f);
-	const Frame head = trainFrame(0.0f);
-	const glm::vec3 forward = glm::normalize(glm::vec3(head.forward.x, 0.0f, head.forward.z));
-	return glm::mat3(glm::cross(forward, up), up, forward);
+glm::vec3 Game::towerPosition() const {
+	return TOWER_TARGET;
+}
+
+std::vector<CombatEvent> Game::takeCombatEvents() {
+	return fight.takeEvents();
 }
 
 float Game::currentSpeed() const {
@@ -143,32 +152,50 @@ bool Game::isComfort() const {
 
 Response Game::combatResponse() const {
 	const Json state = {
-	    {"health", fight.heroHealth()}, {"repelled", fight.repelled()},
-	    {"goal", fight.goal()},         {"won", fight.isWon()},
-	    {"lost", fight.isLost()},       {"gulls", fight.gulls().size()},
+	    {"level", fight.level()},         {"phase", static_cast<int>(fight.phase())},
+	    {"health", fight.heroHealth()},   {"tower", fight.towerHealth()},
+	    {"remaining", fight.remaining()}, {"weapon", fight.weaponIndex()},
 	};
 	return {200, state.dump()};
 }
 
-Response Game::shootOrb(const std::string& body) {
-	if (playMode != GameMode::Shooting) {
-		return {409, Json{{"error", "not in shooting mode"}}.dump()};
+Response Game::fireWeapon(const std::string& body) {
+	if (playMode != GameMode::Shooting || !isRunning) {
+		return {409, Json{{"error", "not in shooting mode or paused"}}.dump()};
 	}
 	try {
 		const Json ray = Json::parse(body);
 		const auto origin = ray.at("origin").get<std::array<float, 3>>();
 		const auto direction = ray.at("direction").get<std::array<float, 3>>();
-		const glm::vec3 from(origin[0], origin[1], origin[2]);
-		// The basis is orthonormal, so its transpose maps world to local.
-		// 基底為正交矩陣，轉置即可由世界座標轉回局部。
-		const glm::mat3 toLocal = glm::transpose(heroBasis());
-		const glm::vec3 aim(direction[0], direction[1], direction[2]);
-		fight.shoot(toLocal * (from - heroPosition()), toLocal * aim);
+		fight.fire(glm::vec3(origin[0], origin[1], origin[2]),
+		           glm::vec3(direction[0], direction[1], direction[2]));
 	} catch (const Json::exception& error) {
 		LOG_ERROR("bad shot body '" + body + "': " + error.what());
 		return {400, Json{{"error", "bad body"}}.dump()};
 	}
 	return combatResponse();
+}
+
+Response Game::selectWeapon(const std::string& body) {
+	try {
+		fight.selectWeapon(Json::parse(body).at("index").get<int>());
+	} catch (const Json::exception& error) {
+		LOG_ERROR("bad weapon body '" + body + "': " + error.what());
+		return {400, Json{{"error", "bad body"}}.dump()};
+	}
+	return combatResponse();
+}
+
+Response Game::newTrack(const std::string& body) {
+	try {
+		coaster.randomize(Json::parse(body).at("seed").get<unsigned int>());
+	} catch (const Json::exception& error) {
+		LOG_ERROR("bad track body '" + body + "': " + error.what());
+		return {400, Json{{"error", "bad body"}}.dump()};
+	}
+	distance = 0.0f;
+	parameter = 0.0f;
+	return stateResponse();
 }
 
 RenderStyle Game::renderStyle() const {
@@ -253,8 +280,14 @@ Response Game::handleRequest(const std::string& method, const std::string& path,
 	if (method == "GET" && path == "/combat") {
 		return combatResponse();
 	}
-	if (method == "POST" && path == "/combat/shoot") {
-		return shootOrb(body);
+	if (method == "POST" && path == "/combat/fire") {
+		return fireWeapon(body);
+	}
+	if (method == "POST" && path == "/combat/weapon") {
+		return selectWeapon(body);
+	}
+	if (method == "POST" && path == "/track/random") {
+		return newTrack(body);
 	}
 	if (method == "POST" && path == "/combat/restart") {
 		fight.reset();

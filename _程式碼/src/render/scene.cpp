@@ -180,31 +180,6 @@ void addCargo(Mesh& mesh) {
 	mesh.addBlock({0.0f, 1.55f, 0.6f}, {0.34f, 0.34f, 0.34f}, LAMP);
 }
 
-// Point on an ellipsoid given by its two angles.
-// 由兩個角度取得橢球面上的點。
-glm::vec3 ballPoint(const glm::vec3& center, const glm::vec3& radii, float tilt, float turn) {
-	return center + radii * glm::vec3(std::cos(tilt) * std::sin(turn), std::sin(tilt),
-	                                  std::cos(tilt) * std::cos(turn));
-}
-
-// Low-poly ellipsoid.
-// 低多邊形橢球。
-void addBall(Mesh& mesh, const glm::vec3& center, const glm::vec3& radii, const glm::vec4& color) {
-	const int rings = 6;
-	const int sides = 10;
-	for (int i = 0; i < rings; ++i) {
-		const float low = glm::pi<float>() * (static_cast<float>(i) / rings - 0.5f);
-		const float high = glm::pi<float>() * (static_cast<float>(i + 1) / rings - 0.5f);
-		for (int j = 0; j < sides; ++j) {
-			const float from = glm::two_pi<float>() * j / sides;
-			const float to = glm::two_pi<float>() * (j + 1) / sides;
-			mesh.addQuad(ballPoint(center, radii, low, from), ballPoint(center, radii, low, to),
-			             ballPoint(center, radii, high, to), ballPoint(center, radii, high, from),
-			             color);
-		}
-	}
-}
-
 // Sloped nose with a glowing headlamp.
 // 斜面車鼻與發光車燈。
 void addNose(Mesh& mesh, const glm::vec4& body) {
@@ -342,10 +317,10 @@ void buildHero(Mesh& mesh) {
 	const glm::vec4 skin(1.0f, 0.76f, 0.60f, 0.0f);
 	const glm::vec4 scarf(0.95f, 0.16f, 0.24f, 0.25f);
 	mesh.addFrustum({0.0f, 0.65f, -0.3f}, 0.55f, 0.34f, 1.05f, 9, coat);
-	addBall(mesh, {0.0f, 2.05f, -0.3f}, {0.42f, 0.4f, 0.4f}, skin);
+	mesh.addBall({0.0f, 2.05f, -0.3f}, {0.42f, 0.4f, 0.4f}, skin);
 	// Red cap, big eyes and a long scarf that trails behind.
 	// 紅帽、大眼睛與向後飄的長圍巾。
-	addBall(mesh, {0.0f, 2.34f, -0.34f}, {0.46f, 0.24f, 0.46f}, scarf);
+	mesh.addBall({0.0f, 2.34f, -0.34f}, {0.46f, 0.24f, 0.46f}, scarf);
 	for (float side : {-0.15f, 0.15f}) {
 		mesh.addBlock({side, 2.06f, 0.09f}, {0.1f, 0.14f, 0.06f}, DARK);
 	}
@@ -354,33 +329,8 @@ void buildHero(Mesh& mesh) {
 	mesh.addBeam({0.4f, 1.95f, -1.6f}, {0.2f, 1.8f, -2.5f}, 0.16f, scarf);
 	for (float side : {-1.0f, 1.0f}) {
 		mesh.addBeam({0.34f * side, 1.45f, -0.3f}, {0.8f * side, 1.95f, 0.0f}, 0.2f, coat);
-		addBall(mesh, {0.82f * side, 1.98f, 0.02f}, glm::vec3(0.14f), skin);
+		mesh.addBall({0.82f * side, 1.98f, 0.02f}, glm::vec3(0.14f), skin);
 	}
-}
-
-void buildGull(Mesh& body, Mesh& wing) {
-	const glm::vec4 feather(0.98f, 0.97f, 0.95f, 0.22f);
-	const glm::vec4 grey(0.60f, 0.68f, 0.80f, 0.12f);
-	const glm::vec4 beak(1.0f, 0.62f, 0.10f, 0.3f);
-	const glm::vec4 blush(1.0f, 0.55f, 0.62f, 0.2f);
-	addBall(body, {0.0f, 0.0f, -0.1f}, {0.62f, 0.55f, 0.75f}, feather);
-	addBall(body, {0.0f, 0.55f, 0.45f}, glm::vec3(0.45f), feather);
-	body.addTriangle({-0.16f, 0.55f, 0.85f}, {0.0f, 0.42f, 1.3f}, {0.16f, 0.55f, 0.85f}, beak);
-	body.addTriangle({0.16f, 0.55f, 0.85f}, {0.0f, 0.42f, 1.3f}, {0.0f, 0.38f, 0.85f}, beak);
-	body.addTriangle({0.0f, 0.38f, 0.85f}, {0.0f, 0.42f, 1.3f}, {-0.16f, 0.55f, 0.85f}, beak);
-	for (float side : {-1.0f, 1.0f}) {
-		addBall(body, {0.2f * side, 0.68f, 0.82f}, glm::vec3(0.1f), DARK);
-		addBall(body, {0.23f * side, 0.72f, 0.9f}, glm::vec3(0.035f), WHITE);
-		addBall(body, {0.3f * side, 0.5f, 0.78f}, {0.1f, 0.06f, 0.06f}, blush);
-		body.addBeam({0.2f * side, -0.45f, 0.0f}, {0.2f * side, -0.75f, 0.1f}, 0.09f, beak);
-	}
-	body.addBlock({0.0f, 0.1f, -0.95f}, {0.45f, 0.08f, 0.5f}, grey);
-	addBall(wing, {0.85f, 0.0f, -0.1f}, {0.65f, 0.09f, 0.38f}, feather);
-	addBall(wing, {1.55f, 0.0f, -0.2f}, {0.4f, 0.07f, 0.24f}, grey);
-}
-
-void buildOrb(Mesh& mesh) {
-	addBall(mesh, glm::vec3(0.0f), glm::vec3(0.45f), {1.0f, 0.86f, 0.35f, 1.0f});
 }
 
 }  // namespace render

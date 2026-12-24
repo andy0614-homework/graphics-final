@@ -58,6 +58,8 @@ add_executable(lighthouse_line WIN32
 	src/render/scene.cpp
 	src/render/renderer.cpp
 	src/render/detail.cpp
+	src/render/creatures.cpp
+	src/render/effects.cpp
 	src/render/gpu_timer.cpp
 	src/ui/i18n.cpp
 	src/ui/camera.cpp
@@ -67,6 +69,7 @@ add_executable(lighthouse_line WIN32
 	src/ui/style_menu.cpp
 	src/ui/overlay.cpp
 	src/ui/combat_view.cpp
+	src/ui/shooter.cpp
 )
 target_link_libraries(lighthouse_line PRIVATE core glad imgui_lib glfw OpenGL::GL)
 if(WIN32)

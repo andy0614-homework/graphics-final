@@ -1,105 +1,239 @@
 // c++17 + dear imgui 1.93.1 + lucide 1.96.0
-// Shooting mode drawing and input.
-// 射擊模式的繪製與輸入。
+// Shooting mode drawing.
+// 射擊模式繪製。
 #include "ui/combat_view.h"
 
 #include "ui/overlay.h"
 #include "ui/theme.h"
 
+#include <algorithm>
+#include <cmath>
 #include <imgui.h>
-#include <nlohmann/json.hpp>
-#include <string>
 
 namespace ui {
 namespace {
 
-using Json = nlohmann::json;
-
-const char* const ICON_BIRD = "\ue3c5";
 const char* const ICON_RESTART = "\ue148";
+
+constexpr double NUMBER_SECONDS = 0.8;
+constexpr double KILL_SECONDS = 2.5;
+constexpr double STREAK_SECONDS = 2.0;
+constexpr size_t MAX_KILL_LINES = 4;
+constexpr int SCOPE_SEGMENTS = 96;
 
 // Green is friendly, red is enemy.
 // 綠色是友方，紅色是敵方。
 const ImU32 FRIEND_COLOR = IM_COL32(64, 214, 104, 255);
 const ImU32 ENEMY_COLOR = IM_COL32(236, 66, 72, 255);
+const ImU32 WHITE_TEXT = IM_COL32(255, 255, 255, 255);
+const ImU32 SHADOW = IM_COL32(16, 12, 26, 230);
+
+const char* pick(const core::CombatText& text, Language language) {
+	if (language == Language::Chinese) {
+		return text.chinese.c_str();
+	}
+	return text.english.c_str();
+}
+
+// Outlined text centred on a point.
+// 以某點置中、帶陰影的文字。
+void drawLabel(const ImVec2& center, float size, ImU32 color, const std::string& text) {
+	ImDrawList* list = ImGui::GetForegroundDrawList();
+	const ImVec2 extent = ImGui::GetFont()->CalcTextSizeA(size, 10000.0f, 0.0f, text.c_str());
+	const ImVec2 spot(center.x - extent.x * 0.5f, center.y - extent.y * 0.5f);
+	list->AddText(ImGui::GetFont(), size, ImVec2(spot.x + 2.0f, spot.y + 2.0f), SHADOW,
+	              text.c_str());
+	list->AddText(ImGui::GetFont(), size, spot, color, text.c_str());
+}
 
 void drawHealthBar(const ImVec2& center, float width, float ratio, ImU32 color, float scale) {
 	ImDrawList* list = ImGui::GetForegroundDrawList();
-	const ImVec2 low(center.x - width * 0.5f, center.y - 5.0f * scale);
-	const ImVec2 high(center.x + width * 0.5f, center.y + 5.0f * scale);
+	const ImVec2 low(center.x - width * 0.5f, center.y - 6.0f * scale);
+	const ImVec2 high(center.x + width * 0.5f, center.y + 6.0f * scale);
 	list->AddRectFilled(ImVec2(low.x - 2.0f, low.y - 2.0f), ImVec2(high.x + 2.0f, high.y + 2.0f),
-	                    IM_COL32(20, 16, 32, 220), 6.0f * scale);
-	list->AddRectFilled(low, ImVec2(low.x + width * ratio, high.y), color, 5.0f * scale);
+	                    SHADOW, 7.0f * scale);
+	list->AddRectFilled(low, ImVec2(low.x + width * ratio, high.y), color, 6.0f * scale);
 }
 
-// Bars appear only after the first hit.
-// 第一次被打中後才出現血條。
-void drawBars(const core::Game& game, const render::View& view, float scale) {
+// Enemy bars appear after the first hit; off-screen enemies get an edge arrow.
+// 敵人被打中後才出現血條；畫面外的敵人在邊緣顯示箭頭。
+void drawEnemyMarks(const core::Game& game, const render::View& view, float scale) {
 	const core::Combat& fight = game.combat();
-	const glm::vec3 hero = game.heroPosition();
-	ImVec2 spot;
-	const glm::vec3 overHero = hero + glm::vec3(0.0f, 1.0f, 0.0f);
-	if (fight.isHeroHurt() && projectToScreen(view, overHero, spot)) {
-		drawHealthBar(spot, 110.0f * scale, fight.heroHealth() / fight.heroMaxHealth(),
-		              FRIEND_COLOR, scale);
-	}
-	const glm::mat3 basis = game.heroBasis();
-	for (const core::Gull& gull : fight.gulls()) {
-		const glm::vec3 above = hero + basis * gull.offset + glm::vec3(0.0f, 1.7f, 0.0f);
-		if (gull.isHurt && projectToScreen(view, above, spot)) {
-			drawHealthBar(spot, 60.0f * scale, gull.health / fight.gullMaxHealth(), ENEMY_COLOR,
-			              scale);
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	const ImVec2 middle(size.x * 0.5f, size.y * 0.5f);
+	const glm::vec3 forward = glm::normalize(view.target - view.eye);
+	const glm::vec3 right = glm::normalize(glm::cross(forward, view.up));
+	const glm::vec3 up = glm::cross(right, forward);
+	for (const core::Enemy& enemy : fight.enemies()) {
+		const core::EnemyType& type = fight.enemyTypes()[enemy.type];
+		ImVec2 spot;
+		const glm::vec3 above = enemy.position + glm::vec3(0.0f, type.radius + 1.4f, 0.0f);
+		const bool isOnScreen = projectToScreen(view, above, spot) && spot.x > 0.0f &&
+		                        spot.x < size.x && spot.y > 0.0f && spot.y < size.y;
+		if (isOnScreen) {
+			if (enemy.isHurt) {
+				drawHealthBar(spot, 66.0f * scale, enemy.health / type.health, ENEMY_COLOR, scale);
+			}
+			continue;
 		}
+		const glm::vec3 to = enemy.position - view.eye;
+		const float angle = std::atan2(-glm::dot(to, up), glm::dot(to, right));
+		const ImVec2 along(std::cos(angle), std::sin(angle));
+		const float ring = size.y * 0.3f;
+		const ImVec2 tip(middle.x + along.x * (ring + 18.0f * scale),
+		                 middle.y + along.y * (ring + 18.0f * scale));
+		const ImVec2 base(middle.x + along.x * ring, middle.y + along.y * ring);
+		ImGui::GetForegroundDrawList()->AddTriangleFilled(
+		    tip, ImVec2(base.x - along.y * 9.0f * scale, base.y + along.x * 9.0f * scale),
+		    ImVec2(base.x + along.y * 9.0f * scale, base.y - along.x * 9.0f * scale), ENEMY_COLOR);
 	}
 }
 
-// Gulls chased away, in the card under the title.
-// 標題下方顯示趕走數量。
-void drawScore(const core::Game& game, Language language, float scale) {
+// Hero and lighthouse health, both friendly.
+// 主角與燈塔血量，都是友方。
+void drawFriendBars(const core::Game& game, Language language, float scale) {
 	const core::Combat& fight = game.combat();
-	const std::string score = std::string(ICON_BIRD) + "  " + translate(Text::Repelled, language) +
-	                          " " + std::to_string(fight.repelled()) + " / " +
-	                          std::to_string(fight.goal());
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	const float fontSize = ImGui::GetFontSize();
+	const ImVec2 tower(size.x * 0.5f, 92.0f * scale);
+	drawLabel(ImVec2(tower.x, tower.y - 18.0f * scale), fontSize, WHITE_TEXT,
+	          translate(Text::Lighthouse, language));
+	drawHealthBar(tower, 420.0f * scale, fight.towerHealth() / fight.towerMaxHealth(), FRIEND_COLOR,
+	              scale);
+	const ImVec2 hero(170.0f * scale, size.y - 46.0f * scale);
+	drawLabel(ImVec2(hero.x, hero.y - 20.0f * scale), fontSize, WHITE_TEXT,
+	          std::string(translate(Text::Health, language)) + " " +
+	              std::to_string(static_cast<int>(fight.heroHealth())));
+	drawHealthBar(hero, 280.0f * scale, fight.heroHealth() / fight.heroMaxHealth(), FRIEND_COLOR,
+	              scale);
+}
+
+// Level, phase and enemies left, in the card under the title.
+// 標題下方顯示關卡、階段與剩餘敵人。
+void drawStatus(const core::Game& game, Language language, float scale) {
+	const core::Combat& fight = game.combat();
+	const std::string level = std::string(translate(Text::Level, language)) + " " +
+	                          std::to_string(fight.level()) + " / " +
+	                          std::to_string(fight.levelCount());
+	Text phase = Text::PhaseRush;
+	if (fight.phase() == core::CombatPhase::Defend) {
+		phase = Text::PhaseDefend;
+	}
+	std::string second = translate(phase, language);
+	if (fight.phase() == core::CombatPhase::Defend) {
+		second += "  " + std::string(translate(Text::Remaining, language)) + " " +
+		          std::to_string(fight.remaining());
+	}
 	ImDrawList* list = ImGui::GetForegroundDrawList();
-	list->AddText(ImVec2(24.0f * scale, 60.0f * scale), theme().ink, score.c_str());
-	list->AddText(ImVec2(24.0f * scale, 84.0f * scale), theme().ink,
-	              translate(Text::ShootHint, language));
+	list->AddText(ImVec2(24.0f * scale, 60.0f * scale), theme().ink, level.c_str());
+	list->AddText(ImVec2(24.0f * scale, 84.0f * scale), theme().ink, second.c_str());
+	if (fight.phase() == core::CombatPhase::Cleared) {
+		const ImVec2 size = ImGui::GetIO().DisplaySize;
+		drawLabel(ImVec2(size.x * 0.5f, size.y * 0.3f), ImGui::GetFontSize() * 2.4f, WHITE_TEXT,
+		          translate(Text::PhaseCleared, language));
+	}
+}
+
+// Four numbered weapon slots at the bottom.
+// 下方四格有編號的武器欄。
+void drawSlots(const core::Game& game, Language language, float scale) {
+	const core::Combat& fight = game.combat();
+	ImDrawList* list = ImGui::GetForegroundDrawList();
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	const float width = 118.0f * scale;
+	const float height = 44.0f * scale;
+	const float gap = 10.0f * scale;
+	const int count = static_cast<int>(fight.weapons().size());
+	float left = (size.x - count * width - (count - 1) * gap) * 0.5f;
+	for (int i = 0; i < count; ++i) {
+		const bool isHeld = i == fight.weaponIndex();
+		ImVec2 low(left, size.y - height - 18.0f * scale);
+		if (isHeld) {
+			low.y -= 8.0f * scale;
+		}
+		const ImVec2 high(low.x + width, low.y + height);
+		ImU32 fill = theme().panel;
+		ImU32 ink = theme().ink;
+		if (isHeld) {
+			fill = theme().accent;
+			ink = theme().accentInk;
+		}
+		list->AddRectFilled(low, high, fill, theme().rounding * scale);
+		const std::string label =
+		    std::to_string(i + 1) + "  " + pick(fight.weapons()[i].name, language);
+		const ImVec2 extent = ImGui::CalcTextSize(label.c_str());
+		list->AddText(ImVec2(low.x + (width - extent.x) * 0.5f, low.y + (height - extent.y) * 0.5f),
+		              ink, label.c_str());
+		left += width + gap;
+	}
 }
 
 void drawCrosshair(float scale) {
 	ImDrawList* list = ImGui::GetForegroundDrawList();
-	const ImVec2 mouse = ImGui::GetIO().MousePos;
-	const float ring = 16.0f * scale;
-	list->AddCircle(mouse, ring, IM_COL32(20, 16, 32, 255), 0, 5.0f * scale);
-	list->AddCircle(mouse, ring, IM_COL32(255, 226, 120, 255), 0, 2.0f * scale);
-	list->AddCircleFilled(mouse, 3.0f * scale, IM_COL32(255, 226, 120, 255));
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	const ImVec2 middle(size.x * 0.5f, size.y * 0.5f);
+	const float gap = 6.0f * scale;
+	const float end = 16.0f * scale;
+	const ImVec2 arms[4] = {ImVec2(1.0f, 0.0f), ImVec2(-1.0f, 0.0f), ImVec2(0.0f, 1.0f),
+	                        ImVec2(0.0f, -1.0f)};
+	for (const ImVec2& arm : arms) {
+		const ImVec2 from(middle.x + arm.x * gap, middle.y + arm.y * gap);
+		const ImVec2 to(middle.x + arm.x * end, middle.y + arm.y * end);
+		list->AddLine(from, to, SHADOW, 5.0f * scale);
+		list->AddLine(from, to, WHITE_TEXT, 2.0f * scale);
+	}
+	list->AddCircleFilled(middle, 2.0f * scale, ENEMY_COLOR);
+}
+
+// Black surround and fine cross lines.
+// 黑色外框與細十字線。
+void drawScope(float scale) {
+	ImDrawList* list = ImGui::GetForegroundDrawList();
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	const ImVec2 middle(size.x * 0.5f, size.y * 0.5f);
+	const float radius = size.y * 0.42f;
+	const ImU32 black = IM_COL32(4, 4, 8, 255);
+	// The surround is a ring of quads reaching past the screen corners.
+	// 外框用一圈四邊形拼成，超出螢幕角落。
+	for (int i = 0; i < SCOPE_SEGMENTS; ++i) {
+		const float from = 6.2831853f * i / SCOPE_SEGMENTS;
+		const float to = 6.2831853f * (i + 1) / SCOPE_SEGMENTS;
+		const ImVec2 first(std::cos(from), std::sin(from));
+		const ImVec2 second(std::cos(to), std::sin(to));
+		list->AddQuadFilled(ImVec2(middle.x + first.x * radius, middle.y + first.y * radius),
+		                    ImVec2(middle.x + first.x * size.x, middle.y + first.y * size.x),
+		                    ImVec2(middle.x + second.x * size.x, middle.y + second.y * size.x),
+		                    ImVec2(middle.x + second.x * radius, middle.y + second.y * radius),
+		                    black);
+	}
+	list->AddCircle(middle, radius, black, 128, 10.0f * scale);
+	list->AddLine(ImVec2(middle.x - radius, middle.y), ImVec2(middle.x + radius, middle.y), black,
+	              2.0f * scale);
+	list->AddLine(ImVec2(middle.x, middle.y - radius), ImVec2(middle.x, middle.y + radius), black,
+	              2.0f * scale);
+	list->AddCircleFilled(middle, 3.0f * scale, ENEMY_COLOR);
 }
 
 // Result panel with a restart button.
 // 勝敗面板與再玩一次按鈕。
 void drawResult(core::Game& game, Language language, float scale) {
 	const core::Combat& fight = game.combat();
-	core::CombatText text = fight.loseText();
-	if (fight.isWon()) {
-		text = fight.winText();
+	const char* message = pick(fight.loseText(), language);
+	if (fight.phase() == core::CombatPhase::Won) {
+		message = pick(fight.winText(), language);
 	}
-	const std::string* message = &text.english;
-	if (language == Language::Chinese) {
-		message = &text.chinese;
-	}
-
 	const ImVec2 screen = ImGui::GetIO().DisplaySize;
-	ImGui::SetNextWindowPos(ImVec2(screen.x * 0.5f, screen.y * 0.42f), ImGuiCond_Always,
+	ImGui::SetNextWindowPos(ImVec2(screen.x * 0.5f, screen.y * 0.45f), ImGuiCond_Always,
 	                        ImVec2(0.5f, 0.5f));
 	ImGui::Begin("##result", nullptr,
 	             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground |
 	                 ImGuiWindowFlags_AlwaysAutoResize);
-	const ImVec2 size = ImGui::CalcTextSize(message->c_str());
+	const ImVec2 size = ImGui::CalcTextSize(message);
 	const ImVec2 low = ImGui::GetCursorScreenPos();
 	const ImVec2 high(low.x + size.x + 64.0f * scale, low.y + size.y + 36.0f * scale);
 	drawFrame(ImGui::GetWindowDrawList(), low, high, scale);
 	ImGui::GetWindowDrawList()->AddText(ImVec2(low.x + 32.0f * scale, low.y + 18.0f * scale),
-	                                    theme().ink, message->c_str());
+	                                    theme().ink, message);
 	ImGui::Dummy(ImVec2(high.x - low.x, high.y - low.y));
 	if (pillButton("restart", ICON_RESTART, translate(Text::Restart, language), true, scale)) {
 		game.handleRequest("POST", "/combat/restart", "");
@@ -107,32 +241,121 @@ void drawResult(core::Game& game, Language language, float scale) {
 	ImGui::End();
 }
 
-// Hold the left button to keep throwing orbs at the cursor.
-// 按住左鍵持續朝游標丟光彈。
-void shootAtCursor(core::Game& game, const render::View& view) {
-	const ImGuiIO& io = ImGui::GetIO();
-	if (io.WantCaptureMouse || !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-		return;
-	}
-	const glm::vec3 ray = screenRay(view, io.MousePos);
-	const Json body = {{"origin", {view.eye.x, view.eye.y, view.eye.z}},
-	                   {"direction", {ray.x, ray.y, ray.z}}};
-	game.handleRequest("POST", "/combat/shoot", body.dump());
-}
-
 }  // namespace
 
-void drawCombatView(core::Game& game, const render::View& view, Language language, float scale) {
-	drawBars(game, view, scale);
-	drawScore(game, language, scale);
-	if (game.combat().isWon() || game.combat().isLost()) {
+void CombatView::add(const std::vector<core::CombatEvent>& events) {
+	const double now = ImGui::GetTime();
+	for (const core::CombatEvent& event : events) {
+		if (event.kind == core::CombatEventKind::HeroHit) {
+			hurtTime = now;
+			continue;
+		}
+		const bool isKill = event.kind == core::CombatEventKind::Kill;
+		if (!isKill && event.kind != core::CombatEventKind::Hit) {
+			continue;
+		}
+		numbers.push_back({event.position, event.damage, now, event.isCritical});
+		if (!isKill) {
+			continue;
+		}
+		int streak = 1;
+		if (!kills.empty() && now - kills.back().born < STREAK_SECONDS) {
+			streak = kills.back().streak + 1;
+		}
+		kills.push_back({event.type, now, event.isCritical, streak});
+		if (kills.size() > MAX_KILL_LINES) {
+			kills.erase(kills.begin());
+		}
+	}
+}
+
+// Damage numbers float up from where the hit landed.
+// 傷害數字從命中處往上飄。
+void CombatView::drawNumbers(const render::View& view, float scale) {
+	const double now = ImGui::GetTime();
+	const auto isOld = [now](const Number& number) { return now - number.born > NUMBER_SECONDS; };
+	numbers.erase(std::remove_if(numbers.begin(), numbers.end(), isOld), numbers.end());
+	for (const Number& number : numbers) {
+		const float age = static_cast<float>(now - number.born);
+		ImVec2 spot;
+		if (!projectToScreen(view, number.position, spot)) {
+			continue;
+		}
+		spot.y -= (30.0f + age * 70.0f) * scale;
+		float size = ImGui::GetFontSize() * 1.5f;
+		ImU32 color = WHITE_TEXT;
+		if (number.isCritical) {
+			size = ImGui::GetFontSize() * 2.2f;
+			color = IM_COL32(255, 214, 72, 255);
+		}
+		drawLabel(spot, size, color, std::to_string(static_cast<int>(number.damage)));
+	}
+}
+
+// "Killed X" lines beside the crosshair.
+// 準星旁的「擊落 X」訊息。
+void CombatView::drawKills(const core::Game& game, Language language, float scale) {
+	const double now = ImGui::GetTime();
+	const auto isOld = [now](const Kill& kill) { return now - kill.born > KILL_SECONDS; };
+	kills.erase(std::remove_if(kills.begin(), kills.end(), isOld), kills.end());
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	float line = size.y * 0.58f;
+	for (const Kill& kill : kills) {
+		std::string text = std::string(translate(Text::Killed, language)) + " " +
+		                   pick(game.combat().enemyTypes()[kill.type].name, language);
+		if (kill.isCritical) {
+			text += "  " + std::string(translate(Text::Headshot, language));
+		}
+		if (kill.streak > 1) {
+			text += "  " + std::string(translate(Text::Streak, language)) + " x" +
+			        std::to_string(kill.streak);
+		}
+		drawLabel(ImVec2(size.x * 0.5f + 190.0f * scale, line), ImGui::GetFontSize() * 1.1f,
+		          IM_COL32(255, 238, 205, 255), text);
+		line += 28.0f * scale;
+	}
+}
+
+// Red edges when the hero is hit.
+// 主角受傷時畫面邊緣泛紅。
+void CombatView::drawFlash(float scale) {
+	const float age = static_cast<float>(ImGui::GetTime() - hurtTime);
+	if (age > 0.5f) {
+		return;
+	}
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	const int alpha = static_cast<int>(200.0f * (1.0f - age * 2.0f));
+	ImGui::GetBackgroundDrawList()->AddRect(ImVec2(0.0f, 0.0f), size, IM_COL32(220, 20, 30, alpha),
+	                                        0.0f, 90.0f * scale);
+}
+
+void CombatView::draw(core::Game& game, const render::View& view, Language language, bool isAiming,
+                      float scale) {
+	if (view.isScoped) {
+		drawScope(scale);
+	}
+	drawFlash(scale);
+	drawEnemyMarks(game, view, scale);
+	drawNumbers(view, scale);
+	drawKills(game, language, scale);
+	drawFriendBars(game, language, scale);
+	drawStatus(game, language, scale);
+	const core::CombatPhase phase = game.combat().phase();
+	if (phase == core::CombatPhase::Won || phase == core::CombatPhase::Lost) {
 		drawResult(game, language, scale);
 		return;
 	}
-	shootAtCursor(game, view);
-	if (!ImGui::GetIO().WantCaptureMouse) {
+	if (!view.isScoped) {
 		drawCrosshair(scale);
+		drawSlots(game, language, scale);
 	}
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	Text hint = Text::ClickToAim;
+	if (isAiming) {
+		hint = Text::ShootHint;
+	}
+	drawLabel(ImVec2(size.x * 0.5f, size.y - 112.0f * scale), ImGui::GetFontSize(), WHITE_TEXT,
+	          translate(hint, language));
 }
 
 }  // namespace ui

@@ -74,14 +74,6 @@ bool projectToScreen(const render::View& view, const glm::vec3& point, ImVec2& s
 	return true;
 }
 
-glm::vec3 screenRay(const render::View& view, const ImVec2& screen) {
-	const ImVec2 size = ImGui::GetIO().DisplaySize;
-	const float x = screen.x / size.x * 2.0f - 1.0f;
-	const float y = 1.0f - screen.y / size.y * 2.0f;
-	const glm::vec4 far = glm::inverse(viewProjection(view)) * glm::vec4(x, y, 1.0f, 1.0f);
-	return glm::normalize(glm::vec3(far) / far.w - view.eye);
-}
-
 void drawHeroTag(const core::Game& game, const render::View& view, Language language, float scale) {
 	ImVec2 spot;
 	const glm::vec3 above = game.heroPosition() + glm::vec3(0.0f, 1.3f, 0.0f);

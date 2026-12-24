@@ -40,12 +40,4 @@ void buildCar(Mesh& mesh, CarKind kind);
 // 主角單獨成網格，車頭視角時可隱藏。
 void buildHero(Mesh& mesh);
 
-// Chubby seagull and its right wing; the origin is the body centre.
-// 圓滾滾的海鷗與右翅；原點在身體中心。
-void buildGull(Mesh& body, Mesh& wing);
-
-// Glowing orb thrown by the hero.
-// 主角丟出的發光彈。
-void buildOrb(Mesh& mesh);
-
 }  // namespace render

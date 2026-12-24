@@ -28,12 +28,19 @@ build\Release\lighthouse_line.exe
 | Tab | Advanced panel |
 | L | Switch language |
 | V | Next style (default pencil): pencil, cartoon, realistic (with shadows), ASCII; or use the arc menu on the style button |
-| M | Switch mode: story / shooting (hold left click to throw orbs; right drag to orbit) |
+| M | Switch mode: story / shooting. Shooting: mouse aims, left fires, right scopes (sniper), 1-4 or wheel change weapon, Esc shows the cursor |
 | E, Enter, click | Continue the dialogue or light a lamp |
 
 ### Story
 
 Light the five sea lamps along the track to wake the sleeping lighthouse.
+
+### Shooting mode
+
+Five levels. Each one is a fast rush, then a slow pass by the lighthouse while a wave attacks
+the lighthouse and the train. Newer fliers appear at higher levels. The view is first person and
+only the mouse turns it, and the train slows while careful aiming is needed, to limit motion
+sickness. Every run builds a new random loop (`--seed N` repeats one, `--seed 0` is the original).
 
 ### Layout
 
@@ -69,12 +76,18 @@ build\Release\lighthouse_line.exe
 | Tab | 進階面板 |
 | L | 切換語言 |
 | V | 切換風格（預設鉛筆）：鉛筆、卡通、寫實（含陰影）、ASCII；也可按風格按鈕開圓弧選單 |
-| M | 切換模式：劇情／射擊（按住左鍵丟光彈；右鍵拖曳旋轉） |
+| M | 切換模式：劇情／射擊。射擊：滑鼠瞄準、左鍵射擊、右鍵開鏡（狙擊）、1-4 或滾輪換武器、Esc 顯示游標 |
 | E、Enter、點擊 | 繼續對話或點燈 |
 
 ### 劇情
 
 沿軌道點亮五盞海燈，喚醒沉睡的燈塔。
+
+### 射擊模式
+
+共 5 關。每關先高速衝刺，再慢速經過燈塔，此時一波敵人攻擊燈塔與列車；關卡越高出現越多怪飛行物。
+視角為第一人稱、只由滑鼠轉動，需要瞄準時列車放慢，減少暈眩。每次執行都是新的隨機環線
+（`--seed N` 重現同一條，`--seed 0` 為原始軌道）。
 
 ### 結構
 

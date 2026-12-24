@@ -50,6 +50,9 @@ struct Options {
 	bool isStyleMenuOpen = false;
 	int mode = 0;
 	float fightSeconds = 0.0f;
+	int seed = -1;
+	int weapon = 0;
+	bool isScoped = false;
 };
 
 // Everything the GLFW callbacks need.
@@ -59,7 +62,15 @@ struct App {
 	ui::Camera camera;
 	ui::Hud hud;
 	render::Renderer renderer;
+	// Screenshot and speed tests leave the real cursor alone.
+	// 截圖與效能測試不鎖定真正的游標。
+	bool isAutomated = false;
+	bool isScopeForced = false;
 };
+
+// Screenshot fights shoot once every this many frames.
+// 截圖模擬時每隔幾幀開一槍。
+constexpr int SHOT_EVERY = 24;
 
 struct KeyBinding {
 	int key;
@@ -74,7 +85,7 @@ const KeyBinding KEY_MAP[] = {
     {GLFW_KEY_4, ui::Action::ViewTop},        {GLFW_KEY_TAB, ui::Action::ToggleAdvanced},
     {GLFW_KEY_L, ui::Action::ToggleLanguage}, {GLFW_KEY_E, ui::Action::Interact},
     {GLFW_KEY_V, ui::Action::NextStyle},      {GLFW_KEY_ENTER, ui::Action::Interact},
-    {GLFW_KEY_M, ui::Action::NextMode},
+    {GLFW_KEY_M, ui::Action::NextMode},       {GLFW_KEY_ESCAPE, ui::Action::ReleaseCursor},
 };
 
 Options parseOptions(int argc, char** argv) {
@@ -87,6 +98,12 @@ Options parseOptions(int argc, char** argv) {
 			options.mode = std::atoi(argv[++i]);
 		} else if (name == "--fight" && i + 1 < argc) {
 			options.fightSeconds = std::strtof(argv[++i], nullptr);
+		} else if (name == "--seed" && i + 1 < argc) {
+			options.seed = std::atoi(argv[++i]);
+		} else if (name == "--weapon" && i + 1 < argc) {
+			options.weapon = std::atoi(argv[++i]);
+		} else if (name == "--scope") {
+			options.isScoped = true;
 		} else if (name == "--skip-story") {
 			options.isStorySkipped = true;
 		} else if (name == "--style" && i + 1 < argc) {
@@ -139,7 +156,19 @@ void onScroll(GLFWwindow* window, double, double offsetY) {
 	if (ImGui::GetIO().WantCaptureMouse) {
 		return;
 	}
-	static_cast<App*>(glfwGetWindowUserPointer(window))->camera.zoom(static_cast<float>(offsetY));
+	App* app = static_cast<App*>(glfwGetWindowUserPointer(window));
+	if (app->game.mode() != core::GameMode::Shooting) {
+		app->camera.zoom(static_cast<float>(offsetY));
+		return;
+	}
+	// The wheel cycles weapons while shooting.
+	// 射擊時滾輪切換武器。
+	int step = 1;
+	if (offsetY > 0.0) {
+		step = -1;
+	}
+	const std::string index = std::to_string(app->game.combat().weaponIndex() + step);
+	app->game.handleRequest("POST", "/combat/weapon", "{\"index\":" + index + "}");
 }
 
 // Open a window with an OpenGL 3.3 core context.
@@ -197,15 +226,11 @@ void saveScreenshot(const std::string& path, int width, int height) {
 	}
 }
 
-// Drag on empty space rotates the free view (right button while shooting).
-// 在空白處拖曳可旋轉自由視角（射擊時用右鍵）。
-void handleDrag(ui::Camera& camera, bool isShooting) {
+// Drag on empty space rotates the free view.
+// 在空白處拖曳可旋轉自由視角。
+void handleDrag(ui::Camera& camera) {
 	const ImGuiIO& io = ImGui::GetIO();
-	ImGuiMouseButton button = ImGuiMouseButton_Left;
-	if (isShooting) {
-		button = ImGuiMouseButton_Right;
-	}
-	if (io.WantCaptureMouse || !ImGui::IsMouseDown(button)) {
+	if (io.WantCaptureMouse || !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
 		return;
 	}
 	camera.orbit(-io.MouseDelta.x, io.MouseDelta.y);
@@ -233,9 +258,25 @@ void runFrame(App& app, GLFWwindow* window, float seconds, float time) {
 	ImGui_ImplOpenGL3_NewFrame();
 	ImGui_ImplGlfw_NewFrame();
 	ImGui::NewFrame();
-	handleDrag(app.camera, app.game.mode() == core::GameMode::Shooting);
+	const bool isShooting = app.game.mode() == core::GameMode::Shooting;
+	if (!isShooting) {
+		handleDrag(app.camera);
+	}
+	// The advanced panel and the result screen need the cursor.
+	// 進階面板與結算畫面需要游標。
+	const core::CombatPhase phase = app.game.combat().phase();
+	const bool isOver = phase == core::CombatPhase::Won || phase == core::CombatPhase::Lost;
+	const bool canCapture = !app.hud.isAdvancedOpen && !isOver && !app.isAutomated;
+	app.hud.shooter.update(window, app.game, app.camera, canCapture);
+	if (app.isScopeForced) {
+		app.camera.setScoped(true);
+	}
 	app.game.update(seconds);
 	const render::View view = app.camera.view(app.game, seconds);
+	const std::vector<core::CombatEvent> events = app.game.takeCombatEvents();
+	app.renderer.addEvents(events, view);
+	app.renderer.updateEffects(seconds, app.game.mode() == core::GameMode::Shooting);
+	app.hud.combatView.add(events);
 	if (app.hud.draw(app.game, app.camera, view)) {
 		app.renderer.rebuildTrack(app.game);
 	}
@@ -255,6 +296,20 @@ void runFrame(App& app, GLFWwindow* window, float seconds, float time) {
 void reportPerformance(App& app, double seconds, int frames) {
 	LOG_INFO("fps " + std::to_string(frames / seconds) + ", " +
 	         app.game.handleRequest("GET", "/state", "").body);
+}
+
+// Used by screenshots only.
+// 僅供截圖模式使用。
+void shootAtFirstEnemy(App& app) {
+	const glm::vec3 target = app.game.combat().enemies().front().position;
+	app.camera.aimAt(app.game, target);
+	const render::View view = app.camera.view(app.game, 0.0f);
+	const glm::vec3 aim = view.target - view.eye;
+	const std::string body = "{\"origin\":[" + std::to_string(view.eye.x) + "," +
+	                         std::to_string(view.eye.y) + "," + std::to_string(view.eye.z) +
+	                         "],\"direction\":[" + std::to_string(aim.x) + "," +
+	                         std::to_string(aim.y) + "," + std::to_string(aim.z) + "]}";
+	app.game.handleRequest("POST", "/combat/fire", body);
 }
 
 void runLoop(App& app, GLFWwindow* window, const Options& options) {
@@ -319,6 +374,20 @@ int main(int argc, char** argv) {
 	}
 
 	static App app;
+	// A new random track every run; screenshots stay repeatable.
+	// 每次執行換一條軌道；截圖模式固定以便重現。
+	unsigned int seed = static_cast<unsigned int>(
+	                        std::chrono::system_clock::now().time_since_epoch().count() % 1000000) +
+	                    1;
+	if (!options.shotPath.empty()) {
+		seed = 7;
+	}
+	if (options.seed >= 0) {
+		seed = static_cast<unsigned int>(options.seed);
+	}
+	if (seed != 0) {
+		app.game.handleRequest("POST", "/track/random", "{\"seed\":" + std::to_string(seed) + "}");
+	}
 	const std::filesystem::path assets = executableFolder(argv[0]) / "assets";
 	startInterface(window, app, assets);
 	if (!app.renderer.init(assets, app.game)) {
@@ -332,6 +401,8 @@ int main(int argc, char** argv) {
 	app.game.loadStory(storyText);
 	app.game.update(options.time);
 	app.hud.isAdvancedOpen = options.isAdvanced;
+	app.isAutomated = !options.shotPath.empty() || options.runSeconds > 0.0f;
+	app.isScopeForced = options.isScoped;
 	app.hud.isPointsVisible = options.isAdvanced;
 	if (options.view >= 0 && options.view <= 3) {
 		app.camera.mode = static_cast<ui::CameraMode>(options.view);
@@ -356,24 +427,23 @@ int main(int argc, char** argv) {
 	if (options.mode == 1) {
 		app.game.handleRequest("PUT", "/settings", "{\"mode\":1}");
 	}
-	// Screenshots: let the fight run, hitting every gull once.
-	// 截圖用：先模擬一段戰鬥，每隻海鷗打一下。
-	int hit = -1;
+	// Screenshots: let the fight run, shooting a new enemy now and then.
+	// 截圖用：先模擬一段戰鬥，偶爾打新出現的敵人。
+	app.game.handleRequest("POST", "/combat/weapon",
+	                       "{\"index\":" + std::to_string(options.weapon) + "}");
+	int step = 0;
 	for (float t = 0.0f; t < options.fightSeconds; t += 1.0f / 60.0f) {
 		app.game.update(1.0f / 60.0f);
-		for (const core::Gull& gull : app.game.combat().gulls()) {
-			if (gull.id > hit && gull.age > 1.0f) {
-				const glm::vec3 from = app.game.heroPosition();
-				const glm::vec3 ray = app.game.heroBasis() * gull.offset;
-				const std::string body = "{\"origin\":[" + std::to_string(from.x) + "," +
-				                         std::to_string(from.y) + "," + std::to_string(from.z) +
-				                         "],\"direction\":[" + std::to_string(ray.x) + "," +
-				                         std::to_string(ray.y) + "," + std::to_string(ray.z) + "]}";
-				if (app.game.handleRequest("POST", "/combat/shoot", body).code == 200) {
-					hit = gull.id;
-				}
-				break;
-			}
+		// Feed the effects so blood and bodies show up in the capture.
+		// 讓特效同步模擬，截圖才看得到血與屍體。
+		const render::View view = app.camera.view(app.game, 1.0f / 60.0f);
+		const std::vector<core::CombatEvent> events = app.game.takeCombatEvents();
+		app.renderer.addEvents(events, view);
+		app.renderer.updateEffects(1.0f / 60.0f, true);
+		app.hud.combatView.add(events);
+		++step;
+		if (step % SHOT_EVERY == 0 && !app.game.combat().enemies().empty()) {
+			shootAtFirstEnemy(app);
 		}
 	}
 	if (options.isFinale) {

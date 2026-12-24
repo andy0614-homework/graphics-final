@@ -3,7 +3,6 @@
 // 介面繪製；只透過 handleRequest 與 core 溝通。
 #include "ui/hud.h"
 
-#include "ui/combat_view.h"
 #include "ui/overlay.h"
 #include "ui/theme.h"
 
@@ -75,6 +74,19 @@ void Hud::init(const std::filesystem::path& assets, float scale) {
 }
 
 void Hud::apply(Action action, core::Game& game, Camera& camera) {
+	const bool isShooting = game.mode() == core::GameMode::Shooting;
+	const bool isNumberKey = action >= Action::ViewRide && action <= Action::ViewTop;
+	// While shooting the number keys pick weapons.
+	// 射擊時數字鍵改為選武器。
+	if (isShooting && isNumberKey) {
+		const int slot = static_cast<int>(action) - static_cast<int>(Action::ViewRide);
+		game.handleRequest("POST", "/combat/weapon", Json{{"index", slot}}.dump());
+		return;
+	}
+	if (action == Action::ReleaseCursor) {
+		shooter.toggleRelease();
+		return;
+	}
 	if (action == Action::ToggleRun) {
 		const bool isRunning = readState(game).at("running").get<bool>();
 		sendSettings(game, {{"running", !isRunning}});
@@ -262,6 +274,11 @@ bool Hud::drawAdvanced(core::Game& game) {
 	if (ImGui::Button(translate(Text::Finale, language))) {
 		game.handleRequest("POST", "/story/finale", "");
 	}
+	if (ImGui::Button(translate(Text::NewTrack, language))) {
+		const unsigned int seed = static_cast<unsigned int>(ImGui::GetTime() * 1000.0) + 1;
+		game.handleRequest("POST", "/track/random", Json{{"seed", seed}}.dump());
+		isTrackChanged = true;
+	}
 	ImGui::End();
 	return isTrackChanged;
 }
@@ -271,7 +288,7 @@ bool Hud::draw(core::Game& game, Camera& camera, const render::View& view) {
 	// Dark card behind the top-left text so every style stays readable.
 	// 左上文字墊深色底，任何風格都看得清楚。
 	drawFrame(ImGui::GetBackgroundDrawList(), ImVec2(12.0f * uiScale, 10.0f * uiScale),
-	          ImVec2(300.0f * uiScale, 138.0f * uiScale), uiScale);
+	          ImVec2(340.0f * uiScale, 138.0f * uiScale), uiScale);
 	drawTitle();
 	const std::string speed = std::string(translate(Text::TrainSpeed, language)) + " " +
 	                          std::to_string(static_cast<int>(game.currentSpeed() * 3.6f)) +
@@ -279,13 +296,15 @@ bool Hud::draw(core::Game& game, Camera& camera, const render::View& view) {
 	ImGui::GetForegroundDrawList()->AddText(ImVec2(24.0f * uiScale, 108.0f * uiScale), theme().ink,
 	                                        speed.c_str());
 	drawSpeedEffect(game, uiScale);
-	drawHeroTag(game, view, language, uiScale);
+	if (game.mode() == core::GameMode::Story) {
+		drawHeroTag(game, view, language, uiScale);
+	}
 	drawModeSwitch(game, camera);
 	// The dialogue box takes the place of the control bar.
 	// 對話時以對話框取代控制列。
 	if (game.mode() == core::GameMode::Shooting) {
-		drawCombatView(game, view, language, uiScale);
-		drawBar(game, camera);
+		styleMenu.close();
+		combatView.draw(game, view, language, shooter.isCaptured(), uiScale);
 	} else if (!dialog.draw(game, language, uiScale)) {
 		drawBar(game, camera);
 	} else {

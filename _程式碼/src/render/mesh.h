@@ -45,6 +45,10 @@ public:
 	void addFrustum(const glm::vec3& base, float bottomRadius, float topRadius, float height,
 	                int sides, const glm::vec4& color);
 
+	// Low-poly ellipsoid with the given radii.
+	// 指定三軸半徑的低多邊形橢球。
+	void addBall(const glm::vec3& center, const glm::vec3& radii, const glm::vec4& color);
+
 	// Send the vertices to the GPU (safe to call again).
 	// 把頂點送到 GPU（可重複呼叫）。
 	void upload();

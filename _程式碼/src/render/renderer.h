@@ -4,6 +4,8 @@
 #pragma once
 
 #include "core/game.h"
+#include "render/creatures.h"
+#include "render/effects.h"
 #include "render/gpu_timer.h"
 #include "render/mesh.h"
 #include "render/shader.h"
@@ -20,6 +22,9 @@ struct View {
 	// Seeing through the hero's eyes.
 	// 是否為主角第一人稱。
 	bool isFirstPerson;
+	// Looking through the sniper scope.
+	// 是否開著狙擊鏡。
+	bool isScoped;
 };
 
 // Off-screen render target.
@@ -47,6 +52,11 @@ public:
 	void draw(const core::Game& game, const View& view, int width, int height, float time,
 	          bool isPointsVisible);
 
+	// Turn combat events into effects seen from this view.
+	// 依目前視角把戰鬥事件轉成特效。
+	void addEvents(const std::vector<core::CombatEvent>& events, const View& view);
+	void updateEffects(float seconds, bool isShooting);
+
 	// GPU time of a recent frame.
 	// 近期某一幀的 GPU 時間。
 	float gpuMilliseconds() const;
@@ -55,9 +65,14 @@ private:
 	void resizeTargets(int width, int height, const core::QualitySettings& quality);
 	void drawWorld(const core::Game& game, const glm::mat4& viewProjection, const glm::vec3& eye,
 	               const glm::vec4& clipPlane, float time, bool isPointsVisible);
-	// Seagulls and orbs of the shooting mode.
-	// 射擊模式的海鷗與光彈。
+	// Enemies and falling bodies of the shooting mode.
+	// 射擊模式的敵人與墜落屍體。
 	void drawCombat(const core::Game& game);
+	void drawCreature(int type, glm::mat4 placed, float age);
+
+	// Blood, tracers and the weapon in hand, on top of the water.
+	// 血、曳光與手上武器，畫在水面之上。
+	void drawEffects(const core::Game& game, const View& view);
 	void drawSky(const glm::mat4& viewProjection, const glm::vec3& eye, float time);
 	void drawWater(const glm::mat4& viewProjection, const glm::vec3& eye, float time);
 	void drawBeams(const glm::mat4& viewProjection, float time);
@@ -76,9 +91,10 @@ private:
 	Mesh rails;
 	Mesh cars[3];
 	Mesh hero;
-	Mesh gullBody;
-	Mesh gullWing;
-	Mesh orb;
+	Mesh bodies[CREATURE_COUNT];
+	Mesh parts[CREATURE_COUNT];
+	Mesh weapons[WEAPON_COUNT];
+	Effects effects;
 	Mesh marker;
 	Mesh water;
 	Mesh dimLamp;
