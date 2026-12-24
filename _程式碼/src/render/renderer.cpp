@@ -13,6 +13,7 @@ namespace {
 constexpr float NEAR_PLANE = 0.5f;
 constexpr float FAR_PLANE = 700.0f;
 constexpr int CAR_COUNT = 3;
+const glm::vec3 BEACON_POSITION(-4.0f, 26.3f, -34.0f);
 constexpr float CAR_SPACING = 4.1f;
 const glm::vec3 SUN_DIRECTION = glm::normalize(glm::vec3(-0.55f, 0.16f, -0.82f));
 
@@ -105,6 +106,13 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 		buildDetail(details[layer], layer);
 		details[layer].upload();
 	}
+	buildSeaLamp(dimLamp, false);
+	dimLamp.upload();
+	buildSeaLamp(litLamp, true);
+	litLamp.upload();
+	buildBeacon(lantern, beams);
+	lantern.upload();
+	beams.upload();
 	buildWaterGrid(water);
 	water.upload();
 	marker.addBlock(glm::vec3(0.0f), glm::vec3(1.4f), glm::vec4(1.0f, 0.9f, 0.2f, 0.6f));
@@ -158,6 +166,7 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
                          bool isPointsVisible) {
 	sceneShader.use();
 	sceneShader.set("uViewProjection", viewProjection);
+	sceneShader.set("uOpacity", 1.0f);
 	sceneShader.set("uSunDirection", SUN_DIRECTION);
 	sceneShader.set("uCameraPos", eye);
 	sceneShader.set("uClipPlane", clipPlane);
@@ -176,6 +185,19 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 			continue;
 		}
 		tailCar.draw();
+	}
+
+	for (int i = 0; i < core::LAMP_COUNT; ++i) {
+		sceneShader.set("uModel", glm::translate(glm::mat4(1.0f), game.lampPosition(i)));
+		if (game.story().isLit(i)) {
+			litLamp.draw();
+			continue;
+		}
+		dimLamp.draw();
+	}
+	if (game.story().isComplete()) {
+		sceneShader.set("uModel", glm::translate(glm::mat4(1.0f), BEACON_POSITION));
+		lantern.draw();
 	}
 
 	if (!isPointsVisible) {
@@ -202,6 +224,23 @@ void Renderer::drawWater(const glm::mat4& viewProjection, const glm::vec3& eye, 
 	bindTexture(1, refraction.color);
 	bindTexture(2, refraction.depth);
 	water.draw();
+}
+
+void Renderer::drawBeams(const glm::mat4& viewProjection, float time) {
+	const glm::mat4 placed = glm::translate(glm::mat4(1.0f), BEACON_POSITION);
+	sceneShader.use();
+	sceneShader.set("uViewProjection", viewProjection);
+	sceneShader.set("uModel", glm::rotate(placed, time * 0.6f, glm::vec3(0.0f, 1.0f, 0.0f)));
+	sceneShader.set("uOpacity", 0.16f);
+
+	// Additive light that does not hide what is behind it.
+	// 加色光束，不遮住後面的東西。
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+	glDepthMask(GL_FALSE);
+	beams.draw();
+	glDepthMask(GL_TRUE);
+	glDisable(GL_BLEND);
 }
 
 void Renderer::drawPost(int width, int height, int blurPasses) {
@@ -280,6 +319,9 @@ void Renderer::draw(const core::Game& game, const View& view, int width, int hei
 	waterShader.use();
 	waterShader.set("uWaveOctaves", quality.waveOctaves);
 	drawWater(viewProjection, view.eye, time);
+	if (game.story().isComplete()) {
+		drawBeams(viewProjection, time);
+	}
 	drawPost(width, height, quality.blurPasses);
 	timer.end();
 }

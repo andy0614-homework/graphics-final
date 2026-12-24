@@ -28,6 +28,9 @@ const Entry ENTRIES[static_cast<int>(Text::Count)] = {
     {"自由視角：拖曳旋轉，滾輪縮放", "Free view: drag to rotate, wheel to zoom"},
     {"自動畫質（目標 60 FPS）", "Auto quality (60 FPS target)"},
     {"畫質等級", "Quality level"},
+    {"海燈", "Sea lamps"},
+    {"按 E 點燈", "Press E to light"},
+    {"跳到結局（展示用）", "Jump to the ending (demo)"},
 };
 
 }  // namespace

@@ -24,6 +24,9 @@ enum class Text {
 	OrbitHint,
 	AutoQuality,
 	Quality,
+	Lamps,
+	LightLamp,
+	Finale,
 	Count
 };
 

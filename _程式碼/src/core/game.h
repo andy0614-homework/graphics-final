@@ -4,6 +4,7 @@
 #pragma once
 
 #include "core/quality.h"
+#include "core/story.h"
 #include "core/track.h"
 
 #include <string>
@@ -32,6 +33,12 @@ public:
 	// 每幀繪圖用的型別化讀取。
 	const Track& track() const;
 
+	// Where a sea lamp stands, beside the rails.
+	// 海燈在軌道旁的位置。
+	glm::vec3 lampPosition(int index) const;
+
+	const Story& story() const;
+
 	// What the current quality level switches on.
 	// 目前畫質等級開啟的內容。
 	QualitySettings quality() const;
@@ -47,9 +54,17 @@ public:
 private:
 	Response stateResponse() const;
 	Response applySettings(const std::string& body);
+	Response storyResponse() const;
+
+	// Slow down near lamps and stop while people talk.
+	// 靠近燈時減速，對話時停車。
+	void updateThrottle(float seconds);
+	int nearbyLamp() const;
 
 	Track coaster;
 	QualityGovernor governor;
+	Story tale;
+	float throttle = 0.0f;
 	float distance = 0.0f;
 	float parameter = 0.0f;
 	float speed = 11.0f;

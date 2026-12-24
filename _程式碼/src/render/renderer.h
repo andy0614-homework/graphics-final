@@ -54,6 +54,7 @@ private:
 	               const glm::vec4& clipPlane, float time, bool isPointsVisible);
 	void drawSky(const glm::mat4& viewProjection, const glm::vec3& eye, float time);
 	void drawWater(const glm::mat4& viewProjection, const glm::vec3& eye, float time);
+	void drawBeams(const glm::mat4& viewProjection, float time);
 	void drawPost(int width, int height, int blurPasses);
 
 	Shader sceneShader;
@@ -68,6 +69,10 @@ private:
 	Mesh tailCar;
 	Mesh marker;
 	Mesh water;
+	Mesh dimLamp;
+	Mesh litLamp;
+	Mesh lantern;
+	Mesh beams;
 	Mesh details[3];
 	GpuTimer timer;
 	Target reflection;

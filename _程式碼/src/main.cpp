@@ -43,6 +43,7 @@ struct Options {
 	int quality = -1;
 	float runSeconds = 0.0f;
 	bool isAdvanced = false;
+	bool isFinale = false;
 };
 
 // Everything the GLFW callbacks need.
@@ -65,14 +66,17 @@ const KeyBinding KEY_MAP[] = {
     {GLFW_KEY_SPACE, ui::Action::ToggleRun},  {GLFW_KEY_1, ui::Action::ViewRide},
     {GLFW_KEY_2, ui::Action::ViewChase},      {GLFW_KEY_3, ui::Action::ViewFree},
     {GLFW_KEY_4, ui::Action::ViewTop},        {GLFW_KEY_TAB, ui::Action::ToggleAdvanced},
-    {GLFW_KEY_L, ui::Action::ToggleLanguage},
+    {GLFW_KEY_L, ui::Action::ToggleLanguage}, {GLFW_KEY_E, ui::Action::Interact},
+    {GLFW_KEY_ENTER, ui::Action::Interact},
 };
 
 Options parseOptions(int argc, char** argv) {
 	Options options;
 	for (int i = 1; i < argc; ++i) {
 		const std::string name = argv[i];
-		if (name == "--advanced") {
+		if (name == "--finale") {
+			options.isFinale = true;
+		} else if (name == "--advanced") {
 			options.isAdvanced = true;
 		} else if (name == "--shot" && i + 1 < argc) {
 			options.shotPath = argv[++i];
@@ -311,6 +315,9 @@ int main(int argc, char** argv) {
 		const std::string level = std::to_string(options.quality);
 		app.game.handleRequest("PUT", "/settings",
 		                       "{\"autoQuality\":false,\"quality\":" + level + "}");
+	}
+	if (options.isFinale) {
+		app.game.handleRequest("POST", "/story/finale", "");
 	}
 	runLoop(app, window, options);
 

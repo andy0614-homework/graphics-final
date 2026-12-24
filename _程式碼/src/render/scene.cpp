@@ -248,6 +248,29 @@ void buildScenery(Mesh& mesh) {
 	}
 }
 
+void buildSeaLamp(Mesh& mesh, bool isLit) {
+	glm::vec4 glass(0.34f, 0.36f, 0.52f, 0.0f);
+	if (isLit) {
+		glass = LAMP;
+	}
+	mesh.addBeam({0.0f, -30.0f, 0.0f}, {0.0f, -0.6f, 0.0f}, 0.45f, DARK);
+	mesh.addFrustum({0.0f, -0.7f, 0.0f}, 0.75f, 0.75f, 0.2f, 8, DARK);
+	mesh.addFrustum({0.0f, -0.5f, 0.0f}, 0.55f, 0.65f, 1.1f, 8, glass);
+	mesh.addFrustum({0.0f, 0.6f, 0.0f}, 0.95f, 0.0f, 0.7f, 8, RED);
+}
+
+void buildBeacon(Mesh& lantern, Mesh& beams) {
+	lantern.addFrustum({0.0f, -1.2f, 0.0f}, 1.62f, 1.62f, 2.35f, 8,
+	                   glm::vec4(1.0f, 0.86f, 0.5f, 1.0f));
+	const glm::vec4 light(1.0f, 0.84f, 0.5f, 0.0f);
+	for (float side : {-1.0f, 1.0f}) {
+		const glm::vec3 tip(0.0f, 0.0f, 0.0f);
+		const float far = 75.0f * side;
+		beams.addTriangle(tip, {far, -5.0f, -6.0f}, {far, -5.0f, 6.0f}, light);
+		beams.addTriangle(tip, {far, 3.0f, 6.0f}, {far, 3.0f, -6.0f}, light);
+	}
+}
+
 void buildTrack(Mesh& mesh, const core::Track& track) {
 	const float spacing = 1.2f;
 	const int pieces = static_cast<int>(track.length() / spacing);

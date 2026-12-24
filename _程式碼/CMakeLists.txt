@@ -28,6 +28,7 @@ add_library(core STATIC
 	src/core/track.cpp
 	src/core/game.cpp
 	src/core/quality.cpp
+	src/core/story.cpp
 )
 target_include_directories(core PUBLIC src)
 target_link_libraries(core PUBLIC glm::glm nlohmann_json::nlohmann_json)
@@ -60,6 +61,7 @@ add_executable(lighthouse_line WIN32
 	src/ui/i18n.cpp
 	src/ui/camera.cpp
 	src/ui/hud.cpp
+	src/ui/dialog.cpp
 )
 target_link_libraries(lighthouse_line PRIVATE core glad imgui_lib glfw OpenGL::GL)
 if(WIN32)

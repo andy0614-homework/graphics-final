@@ -5,6 +5,7 @@
 
 #include "core/game.h"
 #include "ui/camera.h"
+#include "ui/dialog.h"
 #include "ui/i18n.h"
 
 #include <filesystem>
@@ -20,7 +21,8 @@ enum class Action {
 	ViewFree,
 	ViewTop,
 	ToggleAdvanced,
-	ToggleLanguage
+	ToggleLanguage,
+	Interact
 };
 
 class Hud {
@@ -47,6 +49,7 @@ private:
 	bool drawAdvanced(core::Game& game);
 
 	float uiScale = 1.0f;
+	DialogBox dialog;
 };
 
 }  // namespace ui

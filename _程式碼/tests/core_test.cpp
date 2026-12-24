@@ -73,9 +73,30 @@ void testQuality() {
 	expect(governor.level() == 1, "manual level is kept");
 }
 
+// Talk through the opening, then finish the story.
+// 走完開場對話，再完成劇情。
+void testStory() {
+	core::Story story;
+	expect(story.line() != nullptr, "story opens with dialogue");
+	expect(!story.lightNearbyLamp(), "no lamp while talking");
+	while (story.line() != nullptr) {
+		story.advance();
+	}
+	for (int i = 0; i < core::LAMP_COUNT; ++i) {
+		story.setNearbyLamp(i);
+		expect(story.lightNearbyLamp(), "lamp can be lit");
+		expect(story.line() != nullptr, "lighting a lamp starts a conversation");
+		while (story.line() != nullptr) {
+			story.advance();
+		}
+	}
+	expect(story.isComplete(), "all lamps lit");
+}
+
 }  // namespace
 
 int main() {
+	testStory();
 	testQuality();
 	testContinuity(core::SplineType::CatmullRom);
 	testContinuity(core::SplineType::BSpline);

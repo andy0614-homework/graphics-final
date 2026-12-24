@@ -112,6 +112,8 @@ void Hud::apply(Action action, core::Game& game, Camera& camera) {
 		camera.mode = CameraMode::Free;
 	} else if (action == Action::ViewTop) {
 		camera.mode = CameraMode::Top;
+	} else if (action == Action::Interact) {
+		dialog.interact(game);
 	} else if (action == Action::ToggleAdvanced) {
 		isAdvancedOpen = !isAdvancedOpen;
 	} else if (language == Language::Chinese) {
@@ -224,15 +226,24 @@ bool Hud::drawAdvanced(core::Game& game) {
 	ImGui::EndDisabled();
 	ImGui::Text("FPS: %.0f   GPU: %.1f ms", ImGui::GetIO().Framerate,
 	            state.at("gpuMs").get<float>());
+	if (ImGui::Button(translate(Text::Finale, language))) {
+		game.handleRequest("POST", "/story/finale", "");
+	}
 	ImGui::End();
 	return isTrackChanged;
 }
 
 bool Hud::draw(core::Game& game, Camera& camera) {
 	drawTitle();
-	drawBar(game, camera);
+	// The dialogue box takes the place of the control bar.
+	// 對話時以對話框取代控制列。
+	if (!dialog.draw(game, language, uiScale)) {
+		drawBar(game, camera);
+	} else if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::GetIO().WantCaptureMouse) {
+		dialog.interact(game);
+	}
 	if (camera.mode == CameraMode::Free) {
-		const ImVec2 spot(24.0f * uiScale, 58.0f * uiScale);
+		const ImVec2 spot(24.0f * uiScale, 88.0f * uiScale);
 		ImGui::GetForegroundDrawList()->AddText(spot, IM_COL32(255, 232, 205, 220),
 		                                        translate(Text::OrbitHint, language));
 	}

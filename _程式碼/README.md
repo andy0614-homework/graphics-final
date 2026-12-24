@@ -27,6 +27,11 @@ build\Release\lighthouse_line.exe
 | Drag, wheel | Rotate and zoom the free view |
 | Tab | Advanced panel |
 | L | Switch language |
+| E, Enter, click | Continue the dialogue or light a lamp |
+
+### Story
+
+Light the five sea lamps along the track to wake the sleeping lighthouse.
 
 ### Layout
 
@@ -61,6 +66,11 @@ build\Release\lighthouse_line.exe
 | 拖曳、滾輪 | 旋轉與縮放自由視角 |
 | Tab | 進階面板 |
 | L | 切換語言 |
+| E、Enter、點擊 | 繼續對話或點燈 |
+
+### 劇情
+
+沿軌道點亮五盞海燈，喚醒沉睡的燈塔。
 
 ### 結構
 

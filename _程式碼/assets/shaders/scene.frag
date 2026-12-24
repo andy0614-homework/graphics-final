@@ -2,6 +2,7 @@
 in vec3 vWorld;
 in vec3 vNormal;
 in vec4 vColor;
+uniform float uOpacity;
 out vec4 fragColor;
 
 void main() {
@@ -22,5 +23,5 @@ void main() {
 	// Alpha stores how much the surface glows by itself.
 	// alpha 代表表面自發光的強度。
 	color = mix(color, vColor.rgb * 2.6, vColor.a);
-	fragColor = vec4(applyFog(color, vWorld), 1.0);
+	fragColor = vec4(applyFog(color, vWorld), uOpacity);
 }

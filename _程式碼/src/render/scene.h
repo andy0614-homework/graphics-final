@@ -16,6 +16,14 @@ void buildScenery(Mesh& mesh);
 // 效能較好的電腦才顯示的裝飾；layer 為 0、1、2。
 void buildDetail(Mesh& mesh, int layer);
 
+// Sea lamp on a long post; the origin is the lamp head.
+// 長柱上的海燈；原點在燈頭。
+void buildSeaLamp(Mesh& mesh, bool isLit);
+
+// Lighthouse lantern and its two light beams; the origin is the lantern.
+// 燈塔燈室與兩道光束；原點在燈室。
+void buildBeacon(Mesh& lantern, Mesh& beams);
+
 // Rails, ties and supports along the curve.
 // 沿曲線的鐵軌、枕木與支架。
 void buildTrack(Mesh& mesh, const core::Track& track);
