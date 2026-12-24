@@ -123,6 +123,17 @@ struct CombatEvent {
 	int type;
 	float damage;
 	bool isCritical;
+	// The one player it concerns; -1 for everyone.
+	// 只跟某位玩家有關時填座號；-1 代表所有人。
+	int seat = -1;
+};
+
+// Another player's car, for the enemies to chase.
+// 其他玩家的車，供敵人追擊。
+struct Rider {
+	glm::vec3 hero;
+	glm::vec3 moved;
+	glm::vec3 ahead;
 };
 
 // Rush: fast ride. Defend: crawl past the lighthouse and fight the wave.
@@ -142,6 +153,9 @@ struct Battlefield {
 	// The way the hero faces.
 	// 主角面向的方向。
 	glm::vec3 ahead{0.0f, 0.0f, 1.0f};
+	// Seats 1 and up; empty when playing alone.
+	// 1 號座以後的玩家；單人時為空。
+	std::vector<Rider> friends;
 };
 
 class Combat {
@@ -188,7 +202,7 @@ public:
 
 	// Rail events: an explosion, the take-off and how the jump ended.
 	// 軌道事件：爆炸、起跳與跳躍結果。
-	void addRailEvent(CombatEventKind kind, const glm::vec3& spot);
+	void addRailEvent(CombatEventKind kind, const glm::vec3& spot, int seat = -1);
 	// Kills and good jumps in a row.
 	// 連續擊落與成功跳躍次數。
 	int combo() const;
@@ -226,6 +240,11 @@ private:
 	void spawnEnemies(float seconds, const Battlefield& field);
 	void spawn(const Battlefield& field, bool isTowerHunter);
 	void moveEnemies(float seconds, const Battlefield& field);
+	// The same field as seen by whoever this enemy is after.
+	// 以這隻敵人盯上的玩家為主角的戰場。
+	static Battlefield viewFor(const Enemy& enemy, const Battlefield& field);
+	static int targetSeat(const Enemy& enemy, const Battlefield& field);
+	void tagHurt(size_t from, int seat);
 	// Keep a flier outside the tower walls.
 	// 把飛行物擋在塔身外面。
 	void keepOutOfTower(Enemy& enemy) const;

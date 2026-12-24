@@ -58,7 +58,10 @@ void Game::update(float seconds) {
 	if (!isRunning) {
 		return;
 	}
-	const glm::vec3 before = heroPosition();
+	glm::vec3 before[SEAT_COUNT];
+	for (int i = 0; i < SEAT_COUNT; ++i) {
+		before[i] = heroAt(i);
+	}
 	updateSpeed(seconds);
 
 	const float step = velocity * throttle * seconds;
@@ -73,9 +76,12 @@ void Game::update(float seconds) {
 	}
 	if (playMode == GameMode::Shooting) {
 		updateRails(seconds);
-		const glm::vec3 hero = heroPosition();
-		const glm::vec3 ahead = trainFrame(SEAT_SPACING * ownSeat).forward;
-		fight.update(seconds, {hero, hero - before, TOWER_TARGET, ahead});
+		Battlefield field{
+		    heroAt(0), heroAt(0) - before[0], TOWER_TARGET, cartFrame(0, 0.0f).forward, {}};
+		for (int i = 1; i < crewSize; ++i) {
+			field.friends.push_back({heroAt(i), heroAt(i) - before[i], cartFrame(i, 0.0f).forward});
+		}
+		fight.update(seconds, field);
 	}
 }
 
@@ -84,44 +90,44 @@ void Game::updateRails(float seconds) {
 	if (!isArcLength || isOver) {
 		return;
 	}
-	updateFork(seconds);
-	const JumpResult result = rails.update(seconds, distance, currentSpeed(), coaster);
+	for (int i = 0; i < crewSize; ++i) {
+		updateCart(i, seconds);
+	}
+}
+
+void Game::updateCart(int cart, float seconds) {
+	updateFork(cart, seconds);
+	Jumps& rails = carts[cart].rails;
+	const JumpResult result = rails.update(seconds, cartDistance(cart), currentSpeed(), coaster);
 	if (result == JumpResult::Exploded) {
 		const float middle = rails.blownStart() + 4.0f;
 		const glm::vec3 spot = coaster.frameAt(coaster.parameterAt(middle)).position;
-		fight.addRailEvent(CombatEventKind::Explosion, spot);
+		fight.addRailEvent(CombatEventKind::Explosion, spot, cart);
 	} else if (result == JumpResult::Cleared) {
-		fight.addRailEvent(CombatEventKind::JumpGood, heroPosition());
+		fight.addRailEvent(CombatEventKind::JumpGood, heroAt(cart), cart);
 	} else if (result == JumpResult::BeamAhead) {
-		fight.addRailEvent(CombatEventKind::Beam, heroPosition());
+		fight.addRailEvent(CombatEventKind::Beam, heroAt(cart), cart);
 	} else if (result == JumpResult::Ducked) {
-		fight.addRailEvent(CombatEventKind::Ducked, heroPosition());
-	} else if (result == JumpResult::Bumped) {
-		fight.addRailEvent(CombatEventKind::JumpMiss, heroPosition());
-	} else if (result == JumpResult::Missed) {
-		fight.addRailEvent(CombatEventKind::JumpMiss, heroPosition());
+		fight.addRailEvent(CombatEventKind::Ducked, heroAt(cart), cart);
+	} else if (result == JumpResult::Bumped || result == JumpResult::Missed) {
+		fight.addRailEvent(CombatEventKind::JumpMiss, heroAt(cart), cart);
 	}
 }
 
-Response Game::pressJump() {
-	if (playMode != GameMode::Shooting || !rails.press(distance, currentSpeed())) {
-		return {409, Json{{"error", "nothing to jump"}}.dump()};
-	}
-	fight.addRailEvent(CombatEventKind::Jump, heroPosition());
-	return combatResponse();
-}
-
-void Game::updateFork(float seconds) {  // Forks only lead somewhere while a circuit is broken.
+void Game::updateFork(int cart, float seconds) {
+	Jumps& rails = carts[cart].rails;
+	Fork& split = carts[cart].split;
+	// Forks only lead somewhere while a circuit is broken.
 	// 只有電路故障時才出現岔路。
 	const bool isNeeded = fight.faults() > 0;
-	const ForkResult result =
-	    split.update(seconds, distance, currentSpeed(), rails.isEmpty() && isNeeded, coaster);
+	const ForkResult result = split.update(seconds, cartDistance(cart), currentSpeed(),
+	                                       rails.isEmpty() && isNeeded, coaster);
 	rails.hold(split.isActive() || (isNeeded && split.isBusy()));
 	if (result == ForkResult::Ahead) {
-		fight.addRailEvent(CombatEventKind::ForkAhead, heroPosition());
+		fight.addRailEvent(CombatEventKind::ForkAhead, heroAt(cart), cart);
 	}
 	if (result == ForkResult::Missed && isNeeded) {
-		fight.addRailEvent(CombatEventKind::RepairMissed, heroPosition());
+		fight.addRailEvent(CombatEventKind::RepairMissed, heroAt(cart), cart);
 	}
 	const bool isFaultBranch = split.side() == split.faultSide();
 	if (result == ForkResult::Entered && isFaultBranch && split.hasGap()) {
@@ -129,60 +135,91 @@ void Game::updateFork(float seconds) {  // Forks only lead somewhere while a cir
 	}
 }
 
-Response Game::pressRepair() {
-	if (playMode != GameMode::Shooting || !split.repair(distance, currentSpeed())) {
+Response Game::pressJump(int cart) {
+	if (playMode != GameMode::Shooting ||
+	    !carts[cart].rails.press(cartDistance(cart), currentSpeed())) {
+		return {409, Json{{"error", "nothing to jump"}}.dump()};
+	}
+	fight.addRailEvent(CombatEventKind::Jump, heroAt(cart), cart);
+	return combatResponse();
+}
+
+Response Game::pressRepair(int cart) {
+	const bool isNeeded = playMode == GameMode::Shooting && fight.faults() > 0;
+	if (!isNeeded || !carts[cart].split.repair(cartDistance(cart), currentSpeed())) {
 		return {409, Json{{"error", "nothing to repair"}}.dump()};
 	}
-	fight.addRailEvent(CombatEventKind::Repair, heroPosition());
+	// Everyone hears that a circuit is back.
+	// 電路接回來要讓大家都知道。
+	fight.addRailEvent(CombatEventKind::Repair, heroAt(cart));
 	return combatResponse();
 }
 
 float Game::repairPrompt() const {
-	if (playMode != GameMode::Shooting) {
+	if (playMode != GameMode::Shooting || fight.faults() == 0) {
 		return 0.0f;
 	}
-	return split.repairPrompt(distance, currentSpeed());
+	return carts[ownSeat].split.repairPrompt(cartDistance(ownSeat), currentSpeed());
 }
 
 void Game::resetRails() {
-	rails.reset(coaster);
-	split.reset(coaster);
+	for (Cart& cart : carts) {
+		cart.rails.reset(coaster);
+		cart.split.reset(coaster);
+	}
 }
 
-Response Game::throwSwitch(int side) {
-	if (playMode != GameMode::Shooting || !split.choose(side)) {
+Response Game::throwSwitch(int cart, int side) {
+	if (playMode != GameMode::Shooting || !carts[cart].split.choose(side)) {
 		return {409, Json{{"error", "no switch ahead"}}.dump()};
 	}
 	return combatResponse();
 }
 
 const Fork& Game::fork() const {
-	return split;
+	return carts[ownSeat].split;
 }
 
 float Game::forkPrompt() const {
 	if (playMode != GameMode::Shooting) {
 		return 0.0f;
 	}
-	return split.prompt(distance, currentSpeed());
+	return carts[ownSeat].split.prompt(cartDistance(ownSeat), currentSpeed());
 }
 
 float Game::jumpPrompt() const {
 	if (playMode != GameMode::Shooting) {
 		return 0.0f;
 	}
-	return rails.prompt(distance, currentSpeed());
+	return carts[ownSeat].rails.prompt(cartDistance(ownSeat), currentSpeed());
 }
 
 float Game::duckPrompt() const {
 	if (playMode != GameMode::Shooting) {
 		return 0.0f;
 	}
-	return rails.beamPrompt(distance, currentSpeed());
+	return carts[ownSeat].rails.beamPrompt(cartDistance(ownSeat), currentSpeed());
 }
 
 const Jumps& Game::jumps() const {
-	return rails;
+	return carts[ownSeat].rails;
+}
+
+int Game::railsRevision() const {
+	// The counters only grow; the seat keeps two cars from matching.
+	// 計數只增不減；加上座號避免兩台車撞號。
+	return jumps().revision() + fork().revision() + ownSeat * 100000;
+}
+
+float Game::cartDistance(int cart) const {
+	const float length = coaster.length();
+	const float apart = length / SEAT_COUNT * static_cast<float>(cart);
+	return std::fmod(distance - apart + length, length);
+}
+
+glm::vec3 Game::heroAt(int cart) const {
+	const Frame head = cartFrame(cart, 0.0f);
+	return head.position + head.up * 2.2f;
 }
 
 const Track& Game::track() const {
@@ -256,8 +293,7 @@ const Combat& Game::combat() const {
 }
 
 glm::vec3 Game::heroPosition() const {
-	const Frame head = trainFrame(SEAT_SPACING * ownSeat);
-	return head.position + head.up * 2.2f;
+	return heroAt(ownSeat);
 }
 
 glm::vec3 Game::towerPosition() const {
@@ -269,7 +305,15 @@ std::vector<CombatEvent> Game::takeCombatEvents() {
 	if (netRole == NetRole::Host) {
 		rememberEvents(events);
 	}
-	return events;
+	// Another player's warnings stay off this screen.
+	// 別人的提示不顯示在這台畫面上。
+	std::vector<CombatEvent> mine;
+	for (const CombatEvent& event : events) {
+		if (event.seat < 0 || event.seat == ownSeat) {
+			mine.push_back(event);
+		}
+	}
+	return mine;
 }
 
 float Game::currentSpeed() const {
@@ -466,19 +510,26 @@ void Game::addFrameTiming(float gpuMilliseconds, float frameMilliseconds) {
 }
 
 Frame Game::trainFrame(float offsetBehind) const {
+	return cartFrame(ownSeat, offsetBehind);
+}
+
+Frame Game::cartFrame(int cart, float offsetBehind) const {
 	if (isArcLength) {
-		Frame frame = coaster.frameAt(coaster.parameterAt(distance - offsetBehind));
+		const float place = cartDistance(cart) - offsetBehind;
+		const Cart& own = carts[cart];
+		Frame frame = coaster.frameAt(coaster.parameterAt(place));
 		// Follow the chosen branch of a fork.
 		// 沿著選定的岔路支線走。
-		split.shift(frame, distance - offsetBehind, split.side());
+		own.split.shift(frame, place, own.split.side());
 		// The rider sits lower while ducking.
 		// 蹲下時乘客位置降低。
-		const float height = rails.lift(distance - offsetBehind) - rails.crouch() * 1.1f;
+		const float height = own.rails.lift(place) - own.rails.crouch() * 1.1f;
 		frame.position += frame.up * height;
 		return frame;
 	}
 	const float count = static_cast<float>(coaster.points().size());
-	return coaster.frameAt(parameter - offsetBehind * count / coaster.length());
+	const float behind = offsetBehind + coaster.length() / SEAT_COUNT * static_cast<float>(cart);
+	return coaster.frameAt(parameter - behind * count / coaster.length());
 }
 
 Response Game::handleRequest(const std::string& method, const std::string& path,
@@ -531,20 +582,20 @@ Response Game::handleRequest(const std::string& method, const std::string& path,
 		return combatResponse();
 	}
 	if (method == "POST" && path == "/combat/duck") {
-		rails.duck();
+		carts[ownSeat].rails.duck();
 		return combatResponse();
 	}
 	if (method == "POST" && path == "/combat/repair") {
-		return pressRepair();
+		return pressRepair(ownSeat);
 	}
 	if (method == "POST" && path == "/combat/left") {
-		return throwSwitch(FORK_LEFT);
+		return throwSwitch(ownSeat, FORK_LEFT);
 	}
 	if (method == "POST" && path == "/combat/right") {
-		return throwSwitch(FORK_RIGHT);
+		return throwSwitch(ownSeat, FORK_RIGHT);
 	}
 	if (method == "POST" && path == "/combat/jump") {
-		return pressJump();
+		return pressJump(ownSeat);
 	}
 	if (method == "POST" && path == "/combat/weapon") {
 		return selectWeapon(body);

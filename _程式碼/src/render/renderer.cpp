@@ -227,9 +227,7 @@ void Renderer::rebuildTrack(const core::Game& game) {
 	rails.clear();
 	buildTrack(rails, game.track(), game.jumps().blownStart(), game.jumps().blownEnd(),
 	           game.fork());
-	// Both counters only grow, so their sum changes with either.
-	// 兩個計數只增不減，任一改變總和就改變。
-	railsRevision = game.jumps().revision() + game.fork().revision();
+	shownRails = game.railsRevision();
 	rails.upload();
 }
 
@@ -319,17 +317,20 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 		const core::Track& loop = game.track();
 		sceneShader.set("uModel", carMatrix(loop.frameAt(loop.parameterAt(beamPlace))));
 		lowBeam.draw();
-	}
-
-	for (int i = 0; i < core::SEAT_COUNT; ++i) {
-		sceneShader.set("uModel", carMatrix(game.trainFrame(core::SEAT_SPACING * i)));
-		cars[i].draw();
-		// One rider per player; your own is hidden in first person.
-		// 每位玩家一個乘客；第一人稱時藏起自己。
-		if (i < game.crew() && (i != game.seat() || !isHeroHidden)) {
-			hero.draw();
+	}  // One car per player; only the first seat of each is taken.
+	// 每位玩家一台車，各自只坐第一個座位。
+	for (int car = 0; car < game.crew(); ++car) {
+		for (int i = 0; i < core::SEAT_COUNT; ++i) {
+			sceneShader.set("uModel", carMatrix(game.cartFrame(car, core::SEAT_SPACING * i)));
+			cars[i].draw();
+			// Your own rider is hidden in first person.
+			// 第一人稱時藏起自己。
+			if (i == 0 && (car != game.seat() || !isHeroHidden)) {
+				hero.draw();
+			}
 		}
 	}
+
 	waveTime = time;
 	drawCombat(game);
 
@@ -631,7 +632,7 @@ void Renderer::drawPost(int width, int height, int blurPasses) {
 
 void Renderer::draw(const core::Game& game, const View& view, int width, int height, float time,
                     bool isPointsVisible) {
-	if (railsRevision != game.jumps().revision() + game.fork().revision()) {
+	if (shownRails != game.railsRevision()) {
 		rebuildTrack(game);
 	}
 	const core::QualitySettings quality = game.quality();

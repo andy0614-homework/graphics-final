@@ -101,6 +101,12 @@ public:
 	// Frame of a point some distance behind the train head.
 	// 車頭往後某距離處的座標框。
 	Frame trainFrame(float offsetBehind) const;
+	// The same for another player's car; cars ride a quarter loop apart.
+	// 其他玩家的車；每台相隔四分之一圈。
+	Frame cartFrame(int cart, float offsetBehind) const;
+	// Changes whenever the rails this player sees have changed.
+	// 本機看到的鐵軌一改變就不同。
+	int railsRevision() const;
 
 	// Broken rails ahead: time left to press jump, and the blown stretch.
 	// 前方斷軌：剩餘按鍵時間與被炸掉的路段。
@@ -126,7 +132,7 @@ public:
 	void leaveNetwork();
 	std::string exportSnapshot();
 	bool importSnapshot(const std::string& text);
-	bool applyGuestAction(const std::string& text);
+	bool applyGuestAction(const std::string& text, int seat = 1);
 	// Lines a guest wants to send to the host.
 	// 朋友端要送給房主的訊息。
 	std::vector<std::string> takeGuestActions();
@@ -154,10 +160,20 @@ private:
 	void updateRails(float seconds);
 	void updateGuestTrain(float seconds);
 	void rememberEvents(const std::vector<CombatEvent>& events);
-	Response pressJump();
-	Response pressRepair();
-	Response throwSwitch(int side);
-	void updateFork(float seconds);
+	// What one player's car meets on the rails.
+	// 一位玩家的車在軌道上遇到的事。
+	struct Cart {
+		Jumps rails;
+		Fork split;
+	};
+
+	Response pressJump(int cart);
+	Response pressRepair(int cart);
+	Response throwSwitch(int cart, int side);
+	void updateFork(int cart, float seconds);
+	void updateCart(int cart, float seconds);
+	float cartDistance(int cart) const;
+	glm::vec3 heroAt(int cart) const;
 	void resetRails();
 
 	// Slow down near lamps and stop while people talk.
@@ -169,8 +185,7 @@ private:
 	QualityGovernor governor;
 	Story tale;
 	Combat fight;
-	Jumps rails;
-	Fork split;
+	Cart carts[SEAT_COUNT];
 	std::vector<CombatEvent> pending;
 	std::vector<std::string> outbox;
 	NetRole netRole = NetRole::Alone;

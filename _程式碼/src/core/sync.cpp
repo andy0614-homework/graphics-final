@@ -4,6 +4,7 @@
 #include "core/game.h"
 #include "core/log.h"
 
+#include <algorithm>
 #include <cmath>
 #include <nlohmann/json.hpp>
 
@@ -39,7 +40,7 @@ int Game::crew() const {
 }
 
 void Game::setCrew(int count) {
-	crewSize = count;
+	crewSize = std::clamp(count, 1, SEAT_COUNT);
 }
 
 void Game::startHosting() {
@@ -80,20 +81,23 @@ std::vector<std::string> Game::takeGuestActions() {
 	return taken;
 }
 
-bool Game::applyGuestAction(const std::string& text) {
+bool Game::applyGuestAction(const std::string& text, int seat) {
+	if (seat <= 0 || seat >= SEAT_COUNT) {
+		return false;
+	}
 	try {
 		const Json action = Json::parse(text);
 		const std::string name = action.at("do").get<std::string>();
 		if (name == "jump") {
-			pressJump();
+			pressJump(seat);
 			return true;
 		}
 		if (name == "duck") {
-			rails.duck();
+			carts[seat].rails.duck();
 			return true;
 		}
 		if (name == "repair") {
-			pressRepair();
+			pressRepair(seat);
 			return true;
 		}
 		if (name == "left" || name == "right") {
@@ -101,7 +105,7 @@ bool Game::applyGuestAction(const std::string& text) {
 			if (name == "right") {
 				side = FORK_RIGHT;
 			}
-			throwSwitch(side);
+			throwSwitch(seat, side);
 			return true;
 		}
 		if (name != "fire" || !isRunning) {
@@ -146,9 +150,18 @@ std::string Game::exportSnapshot() {
 	Json events = Json::array();
 	for (const CombatEvent& event : pending) {
 		events.push_back({static_cast<int>(event.kind), point(event.position), point(event.from),
-		                  event.type, event.damage, event.isCritical});
+		                  event.type, event.damage, event.isCritical, event.seat});
 	}
 	pending.clear();
+	Json cars = Json::array();
+	for (const Cart& cart : carts) {
+		const Jumps& rails = cart.rails;
+		const Fork& split = cart.split;
+		cars.push_back({{rails.blown.start, rails.blown.end, rails.jump.start, rails.jump.end,
+		                 rails.beam, rails.ducking, rails.isArmed},
+		                {split.begin, split.fault, split.chosen, split.isLocked, split.isGapped,
+		                 split.isDone}});
+	}
 	const Json state = {
 	    {"track", coaster.toText()},
 	    {"train", {distance, velocity, throttle, isRunning, crewSize}},
@@ -158,11 +171,7 @@ std::string Game::exportSnapshot() {
 	    {"beach", fight.beach},
 	    {"enemies", enemies},
 	    {"events", events},
-	    {"fork",
-		 {split.begin, split.fault, split.chosen, split.isLocked, split.isGapped, split.isDone}},
-	    {"rails",
-		 {rails.blown.start, rails.blown.end, rails.jump.start, rails.jump.end, rails.beam,
-		  rails.ducking, rails.isArmed}},
+	    {"cars", cars},
 	};
 	return state.dump();
 }
@@ -171,7 +180,7 @@ bool Game::importSnapshot(const std::string& text) {
 	try {
 		const Json state = Json::parse(text);
 		if (state.contains("seat")) {
-			ownSeat = state.at("seat").get<int>();
+			ownSeat = std::clamp(state.at("seat").get<int>(), 0, SEAT_COUNT - 1);
 			return true;
 		}
 		const std::string loop = state.at("track").get<std::string>();
@@ -183,7 +192,9 @@ bool Game::importSnapshot(const std::string& text) {
 		velocity = train.at(1).get<float>();
 		throttle = train.at(2).get<float>();
 		isRunning = train.at(3).get<bool>();
-		crewSize = train.at(4).get<int>();
+		// Never trust a count used as an array bound.
+		// 拿來當陣列上限的數字不能照單全收。
+		crewSize = std::clamp(train.at(4).get<int>(), 1, SEAT_COUNT);
 		parameter = coaster.parameterAt(distance);
 
 		const Json& values = state.at("fight");
@@ -231,36 +242,45 @@ bool Game::importSnapshot(const std::string& text) {
 			if (isEnemyEvent && type >= typeCount) {
 				continue;
 			}
+			const int seat = item.at(6).get<int>();
+			if (seat >= 0 && seat != ownSeat) {
+				continue;
+			}
 			fight.events.push_back({static_cast<CombatEventKind>(kind), toPoint(item.at(1)),
 			                        toPoint(item.at(2)), type, item.at(4).get<float>(),
-			                        item.at(5).get<bool>()});
+			                        item.at(5).get<bool>(), seat});
+		}
+		const Json& cars = state.at("cars");
+		for (int i = 0; i < SEAT_COUNT; ++i) {
+			Jumps& rails = carts[i].rails;
+			Fork& split = carts[i].split;
+			const Json& rail = cars.at(i).at(0);
+			const Json& fork = cars.at(i).at(1);
+			const float forkStart = fork.at(0).get<float>();
+			if (forkStart != split.begin) {
+				++split.changes;
+			}
+			split.begin = forkStart;
+			split.fault = fork.at(1).get<int>();
+			split.chosen = fork.at(2).get<int>();
+			split.isLocked = fork.at(3).get<bool>();
+			split.isGapped = fork.at(4).get<bool>();
+			split.isDone = fork.at(5).get<bool>();
+
+			const float blownStart = rail.at(0).get<float>();
+			const float beam = rail.at(4).get<float>();
+			// A change of the rails means the mesh must be rebuilt.
+			// 鐵軌有變化就要重建網格。
+			if (blownStart != rails.blown.start || beam != rails.beam) {
+				++rails.changes;
+			}
+			rails.blown = {blownStart, rail.at(1).get<float>()};
+			rails.jump = {rail.at(2).get<float>(), rail.at(3).get<float>()};
+			rails.beam = beam;
+			rails.ducking = rail.at(5).get<float>();
+			rails.isArmed = rail.at(6).get<bool>();
 		}
 
-		const Json& fork = state.at("fork");
-		const float forkStart = fork.at(0).get<float>();
-		if (forkStart != split.begin) {
-			++split.changes;
-		}
-		split.begin = forkStart;
-		split.fault = fork.at(1).get<int>();
-		split.chosen = fork.at(2).get<int>();
-		split.isLocked = fork.at(3).get<bool>();
-		split.isGapped = fork.at(4).get<bool>();
-		split.isDone = fork.at(5).get<bool>();
-
-		const Json& rail = state.at("rails");
-		const float blownStart = rail.at(0).get<float>();
-		const float beam = rail.at(4).get<float>();
-		// A change of the rails means the mesh must be rebuilt.
-		// 鐵軌有變化就要重建網格。
-		if (blownStart != rails.blown.start || beam != rails.beam) {
-			++rails.changes;
-		}
-		rails.blown = {blownStart, rail.at(1).get<float>()};
-		rails.jump = {rail.at(2).get<float>(), rail.at(3).get<float>()};
-		rails.beam = beam;
-		rails.ducking = rail.at(5).get<float>();
-		rails.isArmed = rail.at(6).get<bool>();
 		return true;
 	} catch (const Json::exception& error) {
 		LOG_WARN(std::string("bad snapshot: ") + error.what());

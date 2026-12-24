@@ -410,6 +410,12 @@ void testLan() {
 	const size_t real = host.combat().enemies().size();
 	expect(seen + 1 >= real && real + 1 >= seen, "guest sees the same enemies");
 	expect(!host.applyGuestAction("not json"), "bad input is rejected");
+	expect(!host.applyGuestAction("{\"do\":\"duck\"}", 9), "an unknown seat is rejected");
+	const glm::vec3 first = host.cartFrame(0, 0.0f).position;
+	const glm::vec3 second = host.cartFrame(1, 0.0f).position;
+	expect(glm::length(first - second) > 10.0f, "each player has a car of their own");
+	const glm::vec3 guestHero = guest.heroPosition();
+	expect(glm::length(guestHero - host.heroPosition()) > 10.0f, "the guest rides elsewhere");
 	client.leave(guest);
 	expect(guest.role() == core::NetRole::Alone, "leaving returns to single player");
 }

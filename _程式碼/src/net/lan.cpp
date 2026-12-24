@@ -208,7 +208,7 @@ void Lan::updateHost(core::Game& game) {
 		std::vector<std::string> lines;
 		bool isAlive = receive(peer, lines);
 		for (const std::string& line : lines) {
-			game.applyGuestAction(line);
+			game.applyGuestAction(line, peer.seat);
 		}
 		peer.outgoing += snapshot;
 		isAlive = isAlive && flush(peer);

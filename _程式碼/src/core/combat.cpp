@@ -291,7 +291,11 @@ void Combat::spawn(const Battlefield& field, bool isTowerHunter) {
 	const float distance = 26.0f + random() * 12.0f;
 	const glm::vec3 around(std::cos(angle) * distance, 5.0f + random() * 12.0f,
 	                       std::sin(angle) * distance);
-	glm::vec3 center = field.hero;
+	// Spawn around the player this one will chase.
+	// 生在它要追的玩家附近。
+	Enemy next{};
+	next.id = nextId;
+	glm::vec3 center = viewFor(next, field).hero;
 	if (isTowerHunter) {
 		center = field.tower;
 	}
@@ -574,30 +578,52 @@ void Combat::advancePhase(float seconds, const Battlefield& field) {
 	}
 }
 
-void Combat::moveEnemies(float seconds, const Battlefield& field) {
+int Combat::targetSeat(const Enemy& enemy, const Battlefield& field) {
+	return enemy.id % (static_cast<int>(field.friends.size()) + 1);
+}
+
+Battlefield Combat::viewFor(const Enemy& enemy, const Battlefield& field) {
+	Battlefield view = field;
+	const int seat = targetSeat(enemy, field);
+	if (seat > 0) {
+		view.hero = field.friends[seat - 1].hero;
+		view.heroMoved = field.friends[seat - 1].moved;
+		view.ahead = field.friends[seat - 1].ahead;
+	}
+	return view;
+}
+
+void Combat::moveEnemies(float seconds, const Battlefield& shared) {
 	std::vector<Enemy> alive;
 	for (Enemy& enemy : flock) {
+		const size_t before = events.size();
+		const int seat = targetSeat(enemy, shared);
 		const EnemyType& type = types[enemy.type];
+		const Battlefield field = viewFor(enemy, shared);
 		enemy.age += seconds;
 		if (isSeaType(enemy.type)) {
 			moveSeaCreature(enemy, seconds, field);
 			alive.push_back(enemy);
+			tagHurt(before, seat);
 			continue;
 		}
 		if (enemy.type == BOSS_TYPE) {
 			moveBoss(enemy, seconds, field);
 			alive.push_back(enemy);
+			tagHurt(before, seat);
 			continue;
 		}
 		if (enemy.type == HUGGER_TYPE) {
 			moveHugger(enemy, seconds, field);
 			alive.push_back(enemy);
+			tagHurt(before, seat);
 			continue;
 		}
 		if (enemy.type == CIRCLER_TYPE) {
 			moveCircler(enemy, seconds, field);
 			keepOutOfTower(enemy);
 			alive.push_back(enemy);
+			tagHurt(before, seat);
 			continue;
 		}
 		glm::vec3 goal = field.tower;
@@ -622,6 +648,7 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 			enemy.windUp += seconds;
 			if (enemy.windUp < ATTACK_WINDUP) {
 				alive.push_back(enemy);
+				tagHurt(before, seat);
 				continue;
 			}
 			CombatEventKind kind = CombatEventKind::HeroHit;
@@ -633,6 +660,7 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 				streak = 0;
 			}
 			events.push_back({kind, goal, enemy.position, enemy.type, type.damage, false});
+			tagHurt(before, seat);
 			continue;
 		}
 		const float speed = type.speed * (1.0f + 0.08f * (current - 1));
@@ -646,8 +674,17 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 		}
 		keepOutOfTower(enemy);
 		alive.push_back(enemy);
+		tagHurt(before, seat);
 	}
 	flock = alive;
+}
+
+void Combat::tagHurt(size_t from, int seat) {
+	for (size_t i = from; i < events.size(); ++i) {
+		if (events[i].kind == CombatEventKind::HeroHit) {
+			events[i].seat = seat;
+		}
+	}
 }
 
 void Combat::update(float seconds, const Battlefield& field) {
@@ -840,8 +877,8 @@ int Combat::combo() const {
 	return streak;
 }
 
-void Combat::addRailEvent(CombatEventKind kind, const glm::vec3& spot) {
-	events.push_back({kind, spot, spot, 0, 0.0f, false});
+void Combat::addRailEvent(CombatEventKind kind, const glm::vec3& spot, int seat) {
+	events.push_back({kind, spot, spot, 0, 0.0f, false, seat});
 	if (kind == CombatEventKind::Repair) {
 		broken = std::max(broken - 1, 0);
 		tower = std::min(tower + REPAIR_HEAL, towerMax);
