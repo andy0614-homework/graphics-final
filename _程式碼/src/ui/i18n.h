@@ -27,6 +27,10 @@ enum class Text {
 	Lamps,
 	LightLamp,
 	Finale,
+	StyleCartoon,
+	StyleRealistic,
+	StyleAscii,
+	StylePencil,
 	Count
 };
 

@@ -3,6 +3,8 @@
 uniform vec3 uSunDirection;
 uniform vec3 uCameraPos;
 uniform float uTime;
+// 0 cartoon, 1 realistic, 2 ASCII, 3 pencil. 0 卡通、1 寫實、2 ASCII、3 鉛筆。
+uniform int uStyle;
 
 // Dusk sky: orange horizon to violet zenith, with sun and flat cartoon clouds.
 // 暮光天空：橘色地平線到紫色天頂，含太陽與平塗卡通雲。
@@ -22,6 +24,12 @@ vec3 skyColor(vec3 direction) {
 	float cloud = smoothstep(0.55, 0.62, band + wave * 0.22)
 		* smoothstep(0.04, 0.09, height) * (1.0 - smoothstep(0.24, 0.34, height));
 	vec3 cloudColor = mix(vec3(1.0, 0.68, 0.52), vec3(0.62, 0.36, 0.62), smoothstep(0.08, 0.26, height));
+	if (uStyle == 1) {
+		// Soft, blurred streaks instead of flat cartoon shapes.
+		// 寫實風格用柔和雲帶取代平塗形狀。
+		cloud = smoothstep(-0.4, 1.6, band + wave) * smoothstep(0.03, 0.10, height)
+			* (1.0 - smoothstep(0.16, 0.45, height)) * 0.55;
+	}
 	color = mix(color, cloudColor, cloud * 0.85);
 
 	vec2 cell = floor(vec2(angle * 90.0, height * 130.0));

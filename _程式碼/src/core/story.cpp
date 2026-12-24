@@ -1,91 +1,85 @@
-// c++17
-// The script of "The Last Lighthouse Line".
-// 《最後一班燈塔列車》劇本。
+// c++17 + nlohmann/json 3.12.0
+// Story loading and progress.
+// 劇情載入與進度。
 #include "core/story.h"
+
+#include "core/log.h"
+
+#include <algorithm>
+#include <nlohmann/json.hpp>
 
 namespace core {
 namespace {
 
-#define CONDUCTOR "列車長　阿燈", "Conductor Ember"
-#define PASSENGER "你", "You"
-#define KEEPER "守塔人　汐婆婆", "Keeper Marea"
+using Json = nlohmann::json;
 
-// Conversation ranges: opening, one per lamp, then the ending.
-// 對話區段：開場、每盞燈一段、結局。
-const DialogLine SCRIPT[] = {
-    // 0..3 opening 開場
-    {CONDUCTOR, "歡迎搭乘最後一班燈塔列車。太陽下山以後，這片海就沒有光了。",
-     "Welcome aboard the last Lighthouse Line. After sunset, this sea has no light left."},
-    {PASSENGER, "燈塔呢？遠遠看起來還立著。",
-     "What about the lighthouse? It still looks like it is standing."},
-    {CONDUCTOR, "立著，但是睡著了。要沿路點亮五盞海燈，它才會醒。",
-     "Standing, but asleep. Light the five sea lamps along the way and it will wake."},
-    {CONDUCTOR, "列車經過燈旁邊時，按 E 就能點燈。錯過也沒關係，我們再繞一圈。",
-     "When we pass a lamp, press E to light it. Miss one and we simply go round again."},
-    // 4..5 first lamp 第一盞
-    {CONDUCTOR, "第一盞亮了。以前每到這時候，漁船會按兩聲喇叭打招呼。",
-     "That is the first. Boats used to sound their horns twice right about now."},
-    {PASSENGER, "現在聽不到了嗎？", "And now they do not?"},
-    // 6..7 second lamp 第二盞
-    {CONDUCTOR, "汐婆婆每天替這些燈擦玻璃，擦了四十年。",
-     "Marea polished the glass of these lamps every day for forty years."},
-    {CONDUCTOR, "去年冬天，她說眼睛看不清楚，就沒有再出門了。",
-     "Last winter she said her eyes had dimmed, and stopped going out."},
-    // 8..9 third lamp 第三盞
-    {PASSENGER, "島上的屋子還亮著窗。", "The houses on the islands still have lit windows."},
-    {CONDUCTOR, "他們在等。只是沒有人想當第一個說出口。",
-     "They are waiting. No one wants to be the first to say it."},
-    // 10..11 fourth lamp 第四盞
-    {CONDUCTOR, "快到最高點了，抓緊扶手！", "Nearly at the top. Hold on tight!"},
-    {PASSENGER, "從這裡看得到整片海。", "From up here I can see the whole sea."},
-    // 12..15 ending 結局
-    {CONDUCTOR, "五盞都亮了。看燈塔。", "All five are lit. Look at the lighthouse."},
-    {KEEPER, "……是誰點的燈？亮到我在床上都看見了。",
-     "...Who lit the lamps? So bright I could see them from my bed."},
-    {PASSENGER, "是最後一班列車的乘客。", "A passenger on the last train."},
-    {KEEPER, "那就不是最後一班了。明天傍晚，記得再來。",
-     "Then it was not the last train. Come back tomorrow evening."},
-};
+// Turn a JSON array of lines into a conversation.
+// 把 JSON 台詞陣列轉成一段對話。
+Conversation readConversation(const Json& lines, const Json& speakers) {
+	Conversation conversation;
+	for (const Json& item : lines) {
+		const std::string who = item.at("who").get<std::string>();
+		const Json& speaker = speakers.at(who);
+		conversation.push_back(
+		    {who, speaker.at("zh").get<std::string>(), speaker.at("en").get<std::string>(),
+		     item.at("zh").get<std::string>(), item.at("en").get<std::string>()});
+	}
+	return conversation;
+}
 
-#undef CONDUCTOR
-#undef PASSENGER
-#undef KEEPER
-
-constexpr int OPENING_END = 4;
-constexpr int LINES_PER_LAMP = 2;
-constexpr int ENDING_FIRST = 12;
-constexpr int ENDING_END = 16;
+Goal readGoal(const Json& goal) {
+	return {goal.at("zh").get<std::string>(), goal.at("en").get<std::string>()};
+}
 
 }  // namespace
 
-Story::Story() {
-	play(0, OPENING_END);
+bool Story::load(const std::string& text) {
+	*this = Story();
+	try {
+		const Json file = Json::parse(text);
+		const Json& speakers = file.at("speakers");
+		opening = readConversation(file.at("opening"), speakers);
+		for (const Json& talk : file.at("afterLamp")) {
+			afterLamp.push_back(readConversation(talk, speakers));
+		}
+		ending = readConversation(file.at("ending"), speakers);
+		spots = file.at("lampSpots").get<std::vector<float>>();
+		lightingGoal = readGoal(file.at("goals").at("lighting"));
+		doneGoal = readGoal(file.at("goals").at("done"));
+	} catch (const Json::exception& error) {
+		LOG_ERROR(std::string("story.json: ") + error.what());
+		spots.clear();
+		const std::string reason = error.what();
+		play({{"conductor", "story.json", "story.json", "劇情檔讀取失敗：" + reason,
+		       "Story file error: " + reason}});
+		return false;
+	}
+	lamps.assign(spots.size(), false);
+	play(opening);
+	return true;
 }
 
-void Story::play(int first, int last) {
-	current = first;
-	end = last;
+void Story::play(const Conversation& conversation) {
+	playing = conversation;
+	current = 0;
+	++serial;
 }
 
 const DialogLine* Story::line() const {
-	if (current >= end) {
+	if (current >= static_cast<int>(playing.size())) {
 		return nullptr;
 	}
-	return &SCRIPT[current];
+	return &playing[current];
 }
 
-int Story::lineIndex() const {
-	return current;
-}
-
-void Story::finish() {
-	lamps.fill(true);
-	play(ENDING_FIRST, ENDING_END);
+int Story::lineSerial() const {
+	return serial;
 }
 
 void Story::advance() {
-	if (current < end) {
+	if (line() != nullptr) {
 		++current;
+		++serial;
 	}
 }
 
@@ -94,7 +88,7 @@ void Story::setNearbyLamp(int index) {
 }
 
 bool Story::canLight() const {
-	return line() == nullptr && nearby >= 0 && !lamps[nearby];
+	return line() == nullptr && nearby >= 0 && nearby < lampCount() && !lamps[nearby];
 }
 
 bool Story::lightNearbyLamp() {
@@ -106,12 +100,19 @@ bool Story::lightNearbyLamp() {
 	// Conversations follow the number lit, so any order works.
 	// 對話依已點亮數量播放，點燈順序不拘。
 	if (isComplete()) {
-		play(ENDING_FIRST, ENDING_END);
+		play(ending);
 		return true;
 	}
-	const int first = OPENING_END + (litCount() - 1) * LINES_PER_LAMP;
-	play(first, first + LINES_PER_LAMP);
+	const int index = litCount() - 1;
+	if (index < static_cast<int>(afterLamp.size())) {
+		play(afterLamp[index]);
+	}
 	return true;
+}
+
+void Story::finish() {
+	lamps.assign(spots.size(), true);
+	play(ending);
 }
 
 bool Story::isLit(int index) const {
@@ -119,17 +120,26 @@ bool Story::isLit(int index) const {
 }
 
 int Story::litCount() const {
-	int count = 0;
-	for (bool isOn : lamps) {
-		if (isOn) {
-			++count;
-		}
-	}
-	return count;
+	return static_cast<int>(std::count(lamps.begin(), lamps.end(), true));
+}
+
+int Story::lampCount() const {
+	return static_cast<int>(spots.size());
+}
+
+float Story::lampSpot(int index) const {
+	return spots[index];
 }
 
 bool Story::isComplete() const {
-	return litCount() == LAMP_COUNT;
+	return lampCount() > 0 && litCount() == lampCount();
+}
+
+const Goal& Story::goal() const {
+	if (isComplete()) {
+		return doneGoal;
+	}
+	return lightingGoal;
 }
 
 }  // namespace core

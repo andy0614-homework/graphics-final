@@ -103,6 +103,13 @@ void drawCounter(const Json& story, Language language, float scale) {
 	const std::string label = std::string(ICON_LAMP) + "  " + translate(Text::Lamps, language) +
 	                          " " + std::to_string(story.at("lit").get<int>()) + " / " +
 	                          std::to_string(story.at("total").get<int>());
+	const char* key = "en";
+	if (language == Language::Chinese) {
+		key = "zh";
+	}
+	const std::string goal = story.at("goal").at(key).get<std::string>();
+	ImGui::GetForegroundDrawList()->AddText(ImVec2(24.0f * scale, 84.0f * scale),
+	                                        IM_COL32(255, 238, 222, 230), goal.c_str());
 	ImGui::GetForegroundDrawList()->AddText(ImVec2(24.0f * scale, 60.0f * scale),
 	                                        IM_COL32(255, 222, 160, 255), label.c_str());
 }

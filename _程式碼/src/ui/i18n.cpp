@@ -31,6 +31,10 @@ const Entry ENTRIES[static_cast<int>(Text::Count)] = {
     {"海燈", "Sea lamps"},
     {"按 E 點燈", "Press E to light"},
     {"跳到結局（展示用）", "Jump to the ending (demo)"},
+    {"卡通風", "Cartoon"},
+    {"寫實風", "Realistic"},
+    {"ASCII 風", "ASCII"},
+    {"鉛筆風", "Pencil"},
 };
 
 }  // namespace

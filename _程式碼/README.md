@@ -27,6 +27,7 @@ build\Release\lighthouse_line.exe
 | Drag, wheel | Rotate and zoom the free view |
 | Tab | Advanced panel |
 | L | Switch language |
+| V | Next style: cartoon, realistic (with shadows), ASCII, pencil |
 | E, Enter, click | Continue the dialogue or light a lamp |
 
 ### Story
@@ -66,6 +67,7 @@ build\Release\lighthouse_line.exe
 | 拖曳、滾輪 | 旋轉與縮放自由視角 |
 | Tab | 進階面板 |
 | L | 切換語言 |
+| V | 切換風格：卡通、寫實（含陰影）、ASCII、鉛筆 |
 | E、Enter、點擊 | 繼續對話或點燈 |
 
 ### 劇情

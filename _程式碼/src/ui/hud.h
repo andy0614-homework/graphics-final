@@ -22,7 +22,8 @@ enum class Action {
 	ViewTop,
 	ToggleAdvanced,
 	ToggleLanguage,
-	Interact
+	Interact,
+	NextStyle
 };
 
 class Hud {

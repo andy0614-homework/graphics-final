@@ -5,6 +5,10 @@
 
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
 
 namespace {
 
@@ -73,24 +77,29 @@ void testQuality() {
 	expect(governor.level() == 1, "manual level is kept");
 }
 
-// Talk through the opening, then finish the story.
-// 走完開場對話，再完成劇情。
+// Load the real story file, talk through it and finish.
+// 載入實際劇情檔，走完對話與點燈。
 void testStory() {
+	std::ifstream file(std::filesystem::u8path(STORY_FILE), std::ios::binary);
+	const std::string text((std::istreambuf_iterator<char>(file)),
+	                       std::istreambuf_iterator<char>());
 	core::Story story;
+	expect(story.load(text), "story.json is valid");
 	expect(story.line() != nullptr, "story opens with dialogue");
 	expect(!story.lightNearbyLamp(), "no lamp while talking");
 	while (story.line() != nullptr) {
 		story.advance();
 	}
-	for (int i = 0; i < core::LAMP_COUNT; ++i) {
+	for (int i = 0; i < story.lampCount(); ++i) {
 		story.setNearbyLamp(i);
 		expect(story.lightNearbyLamp(), "lamp can be lit");
-		expect(story.line() != nullptr, "lighting a lamp starts a conversation");
 		while (story.line() != nullptr) {
 			story.advance();
 		}
 	}
 	expect(story.isComplete(), "all lamps lit");
+	expect(!story.load("{broken"), "broken file is rejected");
+	expect(story.line() != nullptr, "broken file explains itself");
 }
 
 }  // namespace

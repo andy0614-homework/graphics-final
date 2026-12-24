@@ -15,6 +15,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
@@ -44,6 +45,8 @@ struct Options {
 	float runSeconds = 0.0f;
 	bool isAdvanced = false;
 	bool isFinale = false;
+	int style = 0;
+	bool isStorySkipped = false;
 };
 
 // Everything the GLFW callbacks need.
@@ -67,14 +70,18 @@ const KeyBinding KEY_MAP[] = {
     {GLFW_KEY_2, ui::Action::ViewChase},      {GLFW_KEY_3, ui::Action::ViewFree},
     {GLFW_KEY_4, ui::Action::ViewTop},        {GLFW_KEY_TAB, ui::Action::ToggleAdvanced},
     {GLFW_KEY_L, ui::Action::ToggleLanguage}, {GLFW_KEY_E, ui::Action::Interact},
-    {GLFW_KEY_ENTER, ui::Action::Interact},
+    {GLFW_KEY_V, ui::Action::NextStyle},      {GLFW_KEY_ENTER, ui::Action::Interact},
 };
 
 Options parseOptions(int argc, char** argv) {
 	Options options;
 	for (int i = 1; i < argc; ++i) {
 		const std::string name = argv[i];
-		if (name == "--finale") {
+		if (name == "--skip-story") {
+			options.isStorySkipped = true;
+		} else if (name == "--style" && i + 1 < argc) {
+			options.style = std::atoi(argv[++i]);
+		} else if (name == "--finale") {
 			options.isFinale = true;
 		} else if (name == "--advanced") {
 			options.isAdvanced = true;
@@ -305,6 +312,10 @@ int main(int argc, char** argv) {
 		glfwTerminate();
 		return 1;
 	}
+	std::ifstream storyFile(assets / "story" / "story.json", std::ios::binary);
+	const std::string storyText((std::istreambuf_iterator<char>(storyFile)),
+	                            std::istreambuf_iterator<char>());
+	app.game.loadStory(storyText);
 	app.game.update(options.time);
 	app.hud.isAdvancedOpen = options.isAdvanced;
 	app.hud.isPointsVisible = options.isAdvanced;
@@ -315,6 +326,12 @@ int main(int argc, char** argv) {
 		const std::string level = std::to_string(options.quality);
 		app.game.handleRequest("PUT", "/settings",
 		                       "{\"autoQuality\":false,\"quality\":" + level + "}");
+	}
+	app.game.handleRequest("PUT", "/settings", "{\"style\":" + std::to_string(options.style) + "}");
+	if (options.isStorySkipped) {
+		while (app.game.story().line() != nullptr) {
+			app.game.handleRequest("POST", "/story/advance", "");
+		}
 	}
 	if (options.isFinale) {
 		app.game.handleRequest("POST", "/story/finale", "");

@@ -5,6 +5,7 @@
 
 #include "render/scene.h"
 
+#include <algorithm>
 #include <glm/gtc/matrix_transform.hpp>
 
 namespace render {
@@ -13,6 +14,7 @@ namespace {
 constexpr float NEAR_PLANE = 0.5f;
 constexpr float FAR_PLANE = 700.0f;
 constexpr int CAR_COUNT = 3;
+constexpr int SHADOW_SIZE = 2048;
 const glm::vec3 BEACON_POSITION(-4.0f, 26.3f, -34.0f);
 constexpr float CAR_SPACING = 4.1f;
 const glm::vec3 SUN_DIRECTION = glm::normalize(glm::vec3(-0.55f, 0.16f, -0.82f));
@@ -58,6 +60,24 @@ void bindTexture(int unit, GLuint texture) {
 	glBindTexture(GL_TEXTURE_2D, texture);
 }
 
+// Depth-only target for the shadow map.
+// 陰影貼圖用的純深度目標。
+void createShadowMap(GLuint& frame, GLuint& depth) {
+	glGenFramebuffers(1, &frame);
+	glGenTextures(1, &depth);
+	glBindTexture(GL_TEXTURE_2D, depth);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE, 0,
+	             GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glBindFramebuffer(GL_FRAMEBUFFER, frame);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depth, 0);
+	glDrawBuffer(GL_NONE);
+	glReadBuffer(GL_NONE);
+}
+
 // Flat grid; the vertex shader makes the waves.
 // 平面格網；波浪由 vertex shader 產生。
 void buildWaterGrid(Mesh& mesh) {
@@ -96,6 +116,7 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 	}
 
 	glGenVertexArrays(1, &emptyArray);
+	createShadowMap(shadowFrame, shadowDepth);
 	buildScenery(scenery);
 	scenery.upload();
 	buildCar(headCar, true);
@@ -156,6 +177,7 @@ void Renderer::drawSky(const glm::mat4& viewProjection, const glm::vec3& eye, fl
 	skyShader.set("uSunDirection", SUN_DIRECTION);
 	skyShader.set("uCameraPos", eye);
 	skyShader.set("uTime", time);
+	skyShader.set("uStyle", style);
 	glBindVertexArray(emptyArray);
 	glDrawArrays(GL_TRIANGLES, 0, 3);
 	glEnable(GL_DEPTH_TEST);
@@ -167,6 +189,9 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 	sceneShader.use();
 	sceneShader.set("uViewProjection", viewProjection);
 	sceneShader.set("uOpacity", 1.0f);
+	sceneShader.set("uStyle", style);
+	sceneShader.set("uShadowMap", 3);
+	sceneShader.set("uLightViewProjection", lightViewProjection);
 	sceneShader.set("uSunDirection", SUN_DIRECTION);
 	sceneShader.set("uCameraPos", eye);
 	sceneShader.set("uClipPlane", clipPlane);
@@ -187,7 +212,7 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 		tailCar.draw();
 	}
 
-	for (int i = 0; i < core::LAMP_COUNT; ++i) {
+	for (int i = 0; i < game.story().lampCount(); ++i) {
 		sceneShader.set("uModel", glm::translate(glm::mat4(1.0f), game.lampPosition(i)));
 		if (game.story().isLit(i)) {
 			litLamp.draw();
@@ -215,6 +240,7 @@ void Renderer::drawWater(const glm::mat4& viewProjection, const glm::vec3& eye, 
 	waterShader.set("uSunDirection", SUN_DIRECTION);
 	waterShader.set("uCameraPos", eye);
 	waterShader.set("uTime", time);
+	waterShader.set("uStyle", style);
 	waterShader.set("uNear", NEAR_PLANE);
 	waterShader.set("uFar", FAR_PLANE);
 	waterShader.set("uReflection", 0);
@@ -241,6 +267,26 @@ void Renderer::drawBeams(const glm::mat4& viewProjection, float time) {
 	beams.draw();
 	glDepthMask(GL_TRUE);
 	glDisable(GL_BLEND);
+}
+
+void Renderer::drawShadowMap(const core::Game& game, float time) {
+	const glm::vec3 toSun = glm::normalize(glm::vec3(SUN_DIRECTION.x, 0.34f, SUN_DIRECTION.z));
+	const glm::vec3 center(0.0f, 0.0f, -10.0f);
+	lightViewProjection = glm::ortho(-100.0f, 100.0f, -100.0f, 100.0f, 10.0f, 420.0f) *
+	                      glm::lookAt(center + toSun * 200.0f, center, glm::vec3(0.0f, 1.0f, 0.0f));
+
+	bindTexture(3, 0);
+	glBindFramebuffer(GL_FRAMEBUFFER, shadowFrame);
+	glViewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+	glClear(GL_DEPTH_BUFFER_BIT);
+	// Draw with cartoon shading so the shadow map is never sampled here.
+	// 用卡通著色繪製，確保此 pass 不會取樣陰影貼圖。
+	const int shown = style;
+	style = 0;
+	drawWorld(game, lightViewProjection, center, glm::vec4(0.0f), time, false);
+	style = shown;
+	bindTexture(3, shadowDepth);
+	glActiveTexture(GL_TEXTURE0);
 }
 
 void Renderer::drawPost(int width, int height, int blurPasses) {
@@ -272,6 +318,9 @@ void Renderer::drawPost(int width, int height, int blurPasses) {
 	glViewport(0, 0, width, height);
 	compositeShader.use();
 	compositeShader.set("uImage", 0);
+	compositeShader.set("uStyle", style);
+	compositeShader.set("uUiScale", std::max(1.0f, height / 900.0f));
+	compositeShader.set("uTime", shaderTime);
 	compositeShader.set("uBloom", 1);
 	compositeShader.set("uDepth", 2);
 	compositeShader.set("uTexel", glm::vec2(1.0f / width, 1.0f / height));
@@ -299,7 +348,12 @@ void Renderer::draw(const core::Game& game, const View& view, int width, int hei
 	const glm::mat4 mirrored = viewProjection * mirror;
 	const glm::vec3 mirroredEye(view.eye.x, -view.eye.y, view.eye.z);
 
+	style = static_cast<int>(game.renderStyle());
+	shaderTime = time;
 	glEnable(GL_DEPTH_TEST);
+	if (game.renderStyle() == core::RenderStyle::Realistic) {
+		drawShadowMap(game, time);
+	}
 	glEnable(GL_CLIP_DISTANCE0);
 	bindTarget(reflection);
 	glClear(GL_DEPTH_BUFFER_BIT);

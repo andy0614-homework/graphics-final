@@ -11,6 +11,12 @@
 
 namespace core {
 
+// How the picture is drawn.
+// 畫面的繪製風格。
+enum class RenderStyle { Cartoon, Realistic, Ascii, Pencil };
+
+constexpr int STYLE_COUNT = 4;
+
 // Reply of one request: HTTP-like code and a JSON body.
 // 一次請求的回覆：類 HTTP 狀態碼與 JSON 內容。
 struct Response {
@@ -39,6 +45,11 @@ public:
 
 	const Story& story() const;
 
+	// Load dialogue, goals and lamp places from story.json text.
+	// 由 story.json 內容載入台詞、目標與海燈位置。
+	bool loadStory(const std::string& text);
+	RenderStyle renderStyle() const;
+
 	// What the current quality level switches on.
 	// 目前畫質等級開啟的內容。
 	QualitySettings quality() const;
@@ -64,6 +75,7 @@ private:
 	Track coaster;
 	QualityGovernor governor;
 	Story tale;
+	RenderStyle style = RenderStyle::Cartoon;
 	float throttle = 0.0f;
 	float distance = 0.0f;
 	float parameter = 0.0f;

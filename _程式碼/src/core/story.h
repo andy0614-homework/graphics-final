@@ -1,41 +1,43 @@
-// c++17
-// Story script and progress: dialogue queue and the five sea lamps.
-// 劇情腳本與進度：對話佇列與五盞海上燈。
+// c++17 + nlohmann/json 3.12.0
+// Story loaded from assets/story/story.json: dialogue queue and sea lamps.
+// 從 assets/story/story.json 載入的劇情：對話佇列與海燈。
 #pragma once
 
-#include <array>
 #include <string>
+#include <vector>
 
 namespace core {
-
-constexpr int LAMP_COUNT = 5;
 
 // One line of dialogue in both languages.
 // 一句雙語對白。
 struct DialogLine {
-	const char* speakerChinese;
-	const char* speakerEnglish;
-	const char* textChinese;
-	const char* textEnglish;
+	std::string portrait;
+	std::string speakerChinese;
+	std::string speakerEnglish;
+	std::string textChinese;
+	std::string textEnglish;
+};
+
+using Conversation = std::vector<DialogLine>;
+
+struct Goal {
+	std::string chinese;
+	std::string english;
 };
 
 class Story {
 public:
-	// Start at the opening conversation.
-	// 從開場對話開始。
-	Story();
+	// Replace the story with the file content; on error the dialogue shows why.
+	// 以檔案內容取代劇情；出錯時由對話框顯示原因。
+	bool load(const std::string& text);
 
 	// Line currently on screen, or nullptr when nobody is talking.
 	// 目前顯示的對白；沒人說話時為 nullptr。
 	const DialogLine* line() const;
 
-	// Script position of the current line.
-	// 目前對白在腳本中的位置。
-	int lineIndex() const;
-
-	// Light every lamp and play the ending.
-	// 點亮全部的燈並播放結局。
-	void finish();
+	// Number that changes whenever a new line appears.
+	// 每出現新對白就改變的序號。
+	int lineSerial() const;
 
 	// Go to the next line.
 	// 換下一句。
@@ -49,19 +51,31 @@ public:
 	// 點亮旁邊的燈；沒有可點的燈時回傳 false。
 	bool lightNearbyLamp();
 
+	// Light every lamp and play the ending.
+	// 點亮全部的燈並播放結局。
+	void finish();
+
 	bool canLight() const;
 	bool isLit(int index) const;
 	int litCount() const;
+	int lampCount() const;
+	float lampSpot(int index) const;
 	bool isComplete() const;
+	const Goal& goal() const;
 
 private:
-	// Show the conversation between two script indices.
-	// 播放腳本中兩個索引之間的對話。
-	void play(int first, int last);
+	void play(const Conversation& conversation);
 
-	std::array<bool, LAMP_COUNT> lamps = {};
+	Conversation opening;
+	std::vector<Conversation> afterLamp;
+	Conversation ending;
+	Conversation playing;
+	std::vector<float> spots;
+	std::vector<bool> lamps;
+	Goal lightingGoal;
+	Goal doneGoal;
 	int current = 0;
-	int end = 0;
+	int serial = 0;
 	int nearby = -1;
 };
 

@@ -55,6 +55,9 @@ private:
 	void drawSky(const glm::mat4& viewProjection, const glm::vec3& eye, float time);
 	void drawWater(const glm::mat4& viewProjection, const glm::vec3& eye, float time);
 	void drawBeams(const glm::mat4& viewProjection, float time);
+	// Depth of the scene seen from the sun.
+	// 從太陽看出去的場景深度。
+	void drawShadowMap(const core::Game& game, float time);
 	void drawPost(int width, int height, int blurPasses);
 
 	Shader sceneShader;
@@ -75,6 +78,11 @@ private:
 	Mesh beams;
 	Mesh details[3];
 	GpuTimer timer;
+	GLuint shadowFrame = 0;
+	GLuint shadowDepth = 0;
+	glm::mat4 lightViewProjection{1.0f};
+	int style = 0;
+	float shaderTime = 0.0f;
 	Target reflection;
 	Target refraction;
 	Target main;

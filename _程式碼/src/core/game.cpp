@@ -15,9 +15,6 @@ using Json = nlohmann::json;
 
 namespace {
 
-// Lamp places as fractions of the loop.
-// 海燈在整圈軌道上的比例位置。
-constexpr float LAMP_SPOTS[LAMP_COUNT] = {0.14f, 0.30f, 0.48f, 0.66f, 0.86f};
 constexpr float LAMP_REACH = 13.0f;
 constexpr float LAMP_SIDE = 3.4f;
 
@@ -61,7 +58,7 @@ void Game::updateThrottle(float seconds) {
 
 int Game::nearbyLamp() const {
 	const glm::vec3 head = trainFrame(0.0f).position;
-	for (int i = 0; i < LAMP_COUNT; ++i) {
+	for (int i = 0; i < tale.lampCount(); ++i) {
 		if (glm::length(lampPosition(i) - head) < LAMP_REACH) {
 			return i;
 		}
@@ -70,9 +67,13 @@ int Game::nearbyLamp() const {
 }
 
 glm::vec3 Game::lampPosition(int index) const {
-	const float travelled = LAMP_SPOTS[index] * coaster.length();
+	const float travelled = tale.lampSpot(index) * coaster.length();
 	const Frame frame = coaster.frameAt(coaster.parameterAt(travelled));
 	return frame.position + frame.right * LAMP_SIDE + glm::vec3(0.0f, 1.2f, 0.0f);
+}
+
+RenderStyle Game::renderStyle() const {
+	return style;
 }
 
 const Story& Game::story() const {
@@ -84,24 +85,22 @@ Response Game::storyResponse() const {
 	    {"talking", tale.line() != nullptr},
 	    {"canLight", tale.canLight()},
 	    {"lit", tale.litCount()},
-	    {"total", LAMP_COUNT},
+	    {"total", tale.lampCount()},
+	    {"goal", {{"zh", tale.goal().chinese}, {"en", tale.goal().english}}},
 	    {"complete", tale.isComplete()},
 	};
 	const DialogLine* line = tale.line();
 	if (line != nullptr) {
-		const std::string name = line->speakerEnglish;
-		state["portrait"] = "player";
-		if (name.rfind("Conductor", 0) == 0) {
-			state["portrait"] = "conductor";
-		}
-		if (name.rfind("Keeper", 0) == 0) {
-			state["portrait"] = "keeper";
-		}
-		state["line"] = tale.lineIndex();
+		state["portrait"] = line->portrait;
+		state["line"] = tale.lineSerial();
 		state["speaker"] = {{"zh", line->speakerChinese}, {"en", line->speakerEnglish}};
 		state["text"] = {{"zh", line->textChinese}, {"en", line->textEnglish}};
 	}
 	return {200, state.dump()};
+}
+
+bool Game::loadStory(const std::string& content) {
+	return tale.load(content);
 }
 
 QualitySettings Game::quality() const {
@@ -162,6 +161,7 @@ Response Game::stateResponse() const {
 	    {"bspline", coaster.type() == SplineType::BSpline},
 	    {"length", coaster.length()},
 	    {"quality", governor.level()},
+	    {"style", static_cast<int>(style)},
 	    {"autoQuality", governor.isAuto()},
 	    {"gpuMs", governor.gpuMilliseconds()},
 	};
@@ -176,6 +176,10 @@ Response Game::applySettings(const std::string& body) {
 		speed = settings.value("speed", speed);
 		if (settings.contains("autoQuality")) {
 			governor.setAuto(settings.at("autoQuality").get<bool>());
+		}
+		if (settings.contains("style")) {
+			const int wanted = std::clamp(settings.at("style").get<int>(), 0, STYLE_COUNT - 1);
+			style = static_cast<RenderStyle>(wanted);
 		}
 		if (settings.contains("quality")) {
 			governor.setLevel(settings.at("quality").get<int>());

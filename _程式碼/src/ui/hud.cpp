@@ -22,6 +22,7 @@ const char* const ICON_FREE = "\ue0ba";
 const char* const ICON_TOP = "\ue0df";
 const char* const ICON_ADVANCED = "\ue29a";
 const char* const ICON_LANGUAGE = "\ue0fe";
+const char* const ICON_STYLE = "\ue1dd";
 
 // Read the game state through the interface.
 // 透過接口讀取遊戲狀態。
@@ -112,6 +113,9 @@ void Hud::apply(Action action, core::Game& game, Camera& camera) {
 		camera.mode = CameraMode::Free;
 	} else if (action == Action::ViewTop) {
 		camera.mode = CameraMode::Top;
+	} else if (action == Action::NextStyle) {
+		const int style = readState(game).at("style").get<int>();
+		sendSettings(game, {{"style", (style + 1) % core::STYLE_COUNT}});
 	} else if (action == Action::Interact) {
 		dialog.interact(game);
 	} else if (action == Action::ToggleAdvanced) {
@@ -173,6 +177,13 @@ void Hud::drawBar(core::Game& game, Camera& camera) {
 		}
 	}
 
+	const Text styles[core::STYLE_COUNT] = {Text::StyleCartoon, Text::StyleRealistic,
+	                                        Text::StyleAscii, Text::StylePencil};
+	const int style = readState(game).at("style").get<int>();
+	ImGui::SameLine();
+	if (pillButton("style", ICON_STYLE, translate(styles[style], language), false, uiScale)) {
+		apply(Action::NextStyle, game, camera);
+	}
 	ImGui::SameLine();
 	if (pillButton("advanced", ICON_ADVANCED, translate(Text::Advanced, language), isAdvancedOpen,
 	               uiScale)) {
@@ -234,6 +245,11 @@ bool Hud::drawAdvanced(core::Game& game) {
 }
 
 bool Hud::draw(core::Game& game, Camera& camera) {
+	// Dark card behind the top-left text so every style stays readable.
+	// 左上文字墊深色底，任何風格都看得清楚。
+	ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(12.0f * uiScale, 10.0f * uiScale),
+	                                              ImVec2(300.0f * uiScale, 110.0f * uiScale),
+	                                              IM_COL32(32, 20, 56, 170), 14.0f * uiScale);
 	drawTitle();
 	// The dialogue box takes the place of the control bar.
 	// 對話時以對話框取代控制列。
@@ -243,7 +259,7 @@ bool Hud::draw(core::Game& game, Camera& camera) {
 		dialog.interact(game);
 	}
 	if (camera.mode == CameraMode::Free) {
-		const ImVec2 spot(24.0f * uiScale, 88.0f * uiScale);
+		const ImVec2 spot(24.0f * uiScale, 112.0f * uiScale);
 		ImGui::GetForegroundDrawList()->AddText(spot, IM_COL32(255, 232, 205, 220),
 		                                        translate(Text::OrbitHint, language));
 	}

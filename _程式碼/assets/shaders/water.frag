@@ -48,13 +48,20 @@ void main() {
 	vec3 color = mix(refraction, reflection, clamp(fresnel, 0.0, 1.0));
 
 	float glint = pow(max(dot(reflect(-view, normal), uSunDirection), 0.0), 140.0);
-	color += vec3(2.2, 1.35, 0.7) * smoothstep(0.35, 0.45, glint);
+	float sparkle = smoothstep(0.35, 0.45, glint);
+	if (uStyle == 1) {
+		sparkle = glint;
+	}
+	color += vec3(2.2, 1.35, 0.7) * sparkle;
 
 	// Cartoon foam rings where the water is shallow.
 	// 淺水處的卡通浪花圈。
 	float ripple = sin(thickness * 5.0 - uTime * 2.2 + sin(vWorld.x * 0.7) + sin(vWorld.z * 0.6));
 	float foam = max(1.0 - step(0.55, thickness),
 		(1.0 - step(2.2, thickness)) * step(0.86, ripple));
+	if (uStyle == 1) {
+		foam = (1.0 - smoothstep(0.0, 1.1, thickness)) * 0.6;
+	}
 	color = mix(color, vec3(1.0, 0.88, 0.82), foam * 0.85);
 
 	fragColor = vec4(applyFog(color, vWorld), 1.0);

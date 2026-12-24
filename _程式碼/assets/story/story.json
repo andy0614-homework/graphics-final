@@ -1,0 +1,127 @@
+{
+  "speakers": {
+    "conductor": {
+      "zh": "列車長　阿燈",
+      "en": "Conductor Ember"
+    },
+    "player": {
+      "zh": "你",
+      "en": "You"
+    },
+    "keeper": {
+      "zh": "守塔人　汐婆婆",
+      "en": "Keeper Marea"
+    }
+  },
+  "goals": {
+    "lighting": {
+      "zh": "點亮沿路的海燈",
+      "en": "Light the sea lamps along the way"
+    },
+    "done": {
+      "zh": "燈塔醒了",
+      "en": "The lighthouse is awake"
+    }
+  },
+  "lampSpots": [
+    0.14,
+    0.3,
+    0.48,
+    0.66,
+    0.86
+  ],
+  "opening": [
+    {
+      "who": "conductor",
+      "zh": "歡迎搭乘最後一班燈塔列車。太陽下山以後，這片海就沒有光了。",
+      "en": "Welcome aboard the last Lighthouse Line. After sunset, this sea has no light left."
+    },
+    {
+      "who": "player",
+      "zh": "燈塔呢？遠遠看起來還立著。",
+      "en": "What about the lighthouse? It still looks like it is standing."
+    },
+    {
+      "who": "conductor",
+      "zh": "立著，但是睡著了。要沿路點亮五盞海燈，它才會醒。",
+      "en": "Standing, but asleep. Light the five sea lamps along the way and it will wake."
+    },
+    {
+      "who": "conductor",
+      "zh": "列車經過燈旁邊時，按 E 就能點燈。錯過也沒關係，我們再繞一圈。",
+      "en": "When we pass a lamp, press E to light it. Miss one and we simply go round again."
+    }
+  ],
+  "afterLamp": [
+    [
+      {
+        "who": "conductor",
+        "zh": "第一盞亮了。以前每到這時候，漁船會按兩聲喇叭打招呼。",
+        "en": "That is the first. Boats used to sound their horns twice right about now."
+      },
+      {
+        "who": "player",
+        "zh": "現在聽不到了嗎？",
+        "en": "And now they do not?"
+      }
+    ],
+    [
+      {
+        "who": "conductor",
+        "zh": "汐婆婆每天替這些燈擦玻璃，擦了四十年。",
+        "en": "Marea polished the glass of these lamps every day for forty years."
+      },
+      {
+        "who": "conductor",
+        "zh": "去年冬天，她說眼睛看不清楚，就沒有再出門了。",
+        "en": "Last winter she said her eyes had dimmed, and stopped going out."
+      }
+    ],
+    [
+      {
+        "who": "player",
+        "zh": "島上的屋子還亮著窗。",
+        "en": "The houses on the islands still have lit windows."
+      },
+      {
+        "who": "conductor",
+        "zh": "他們在等。只是沒有人想當第一個說出口。",
+        "en": "They are waiting. No one wants to be the first to say it."
+      }
+    ],
+    [
+      {
+        "who": "conductor",
+        "zh": "快到最高點了，抓緊扶手！",
+        "en": "Nearly at the top. Hold on tight!"
+      },
+      {
+        "who": "player",
+        "zh": "從這裡看得到整片海。",
+        "en": "From up here I can see the whole sea."
+      }
+    ]
+  ],
+  "ending": [
+    {
+      "who": "conductor",
+      "zh": "五盞都亮了。看燈塔。",
+      "en": "All five are lit. Look at the lighthouse."
+    },
+    {
+      "who": "keeper",
+      "zh": "……是誰點的燈？亮到我在床上都看見了。",
+      "en": "...Who lit the lamps? So bright I could see them from my bed."
+    },
+    {
+      "who": "player",
+      "zh": "是最後一班列車的乘客。",
+      "en": "A passenger on the last train."
+    },
+    {
+      "who": "keeper",
+      "zh": "那就不是最後一班了。明天傍晚，記得再來。",
+      "en": "Then it was not the last train. Come back tomorrow evening."
+    }
+  ]
+}

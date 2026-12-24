@@ -76,16 +76,19 @@ if(MSVC)
 	set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT lighthouse_line)
 endif()
 
-# Copy shaders and fonts next to the executable.
-# 把 shader 與字型複製到執行檔旁邊。
-add_custom_command(TARGET lighthouse_line POST_BUILD
+# Copy assets next to the executable on every build, so story edits take effect.
+# 每次建置都把素材複製到執行檔旁，改劇情即可生效。
+add_custom_target(copy_assets ALL
 	COMMAND ${CMAKE_COMMAND} -E copy_directory
 		${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:lighthouse_line>/assets
 )
+add_dependencies(copy_assets lighthouse_line)
 
 # Tests of the core library.
 # core 函式庫的測試。
 enable_testing()
 add_executable(core_test tests/core_test.cpp)
 target_link_libraries(core_test PRIVATE core)
+target_compile_definitions(core_test PRIVATE
+	STORY_FILE="${CMAKE_SOURCE_DIR}/assets/story/story.json")
 add_test(NAME core_test COMMAND core_test)
