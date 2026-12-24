@@ -80,10 +80,12 @@ add_executable(lighthouse_line WIN32
 	src/ui/combat_view.cpp
 	src/ui/shooter.cpp
 	src/ui/audio.cpp
+	src/ui/track_editor.cpp
+	src/ui/file_dialog.cpp
 )
 target_link_libraries(lighthouse_line PRIVATE core glad imgui_lib miniaudio_lib glfw OpenGL::GL)
 if(WIN32)
-	target_link_libraries(lighthouse_line PRIVATE winmm imm32)
+	target_link_libraries(lighthouse_line PRIVATE winmm imm32 comdlg32)
 endif()
 
 if(MSVC)

@@ -291,8 +291,15 @@ bool Hud::drawAdvanced(core::Game& game) {
 		game.handleRequest("POST", "/track/random", Json{{"seed", seed}}.dump());
 		isTrackChanged = true;
 	}
+	if (editor.drawPanel(game, language, isEditing(game), uiScale)) {
+		isTrackChanged = true;
+	}
 	ImGui::End();
 	return isTrackChanged;
+}
+
+bool Hud::isEditing(const core::Game& game) const {
+	return isAdvancedOpen && isPointsVisible && game.mode() == core::GameMode::Story;
 }
 
 bool Hud::draw(core::Game& game, Camera& camera, const render::View& view) {
@@ -312,6 +319,12 @@ bool Hud::draw(core::Game& game, Camera& camera, const render::View& view) {
 		drawHeroTag(game, view, language, uiScale);
 	}
 	drawModeSwitch(game, camera);
+	bool isPointChanged = false;
+	if (isEditing(game)) {
+		isPointChanged = editor.editInView(game, view, uiScale);
+	} else {
+		editor.release();
+	}
 	// The dialogue box takes the place of the control bar.
 	// 對話時以對話框取代控制列。
 	if (game.mode() == core::GameMode::Shooting) {
@@ -321,7 +334,8 @@ bool Hud::draw(core::Game& game, Camera& camera, const render::View& view) {
 		drawBar(game, camera);
 	} else {
 		styleMenu.close();
-		if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::GetIO().WantCaptureMouse) {
+		if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::GetIO().WantCaptureMouse &&
+		    !editor.isGrabbing()) {
 			dialog.interact(game);
 		}
 	}
@@ -333,7 +347,8 @@ bool Hud::draw(core::Game& game, Camera& camera, const render::View& view) {
 	if (!isAdvancedOpen) {
 		return false;
 	}
-	return drawAdvanced(game);
+	const bool isPanelChanged = drawAdvanced(game);
+	return isPanelChanged || isPointChanged;
 }
 
 }  // namespace ui

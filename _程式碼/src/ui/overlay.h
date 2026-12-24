@@ -14,6 +14,11 @@ namespace ui {
 // 世界座標轉螢幕座標；在攝影機後方時回傳 false。
 bool projectToScreen(const render::View& view, const glm::vec3& point, ImVec2& screen);
 
+// World ray under a screen position, for picking and dragging.
+// 螢幕座標對應的世界射線，供點選與拖曳。
+void screenRay(const render::View& view, const ImVec2& screen, glm::vec3& origin,
+               glm::vec3& direction);
+
 // "You" marker above the main character.
 // 主角頭上的「你」標記。
 void drawHeroTag(const core::Game& game, const render::View& view, Language language, float scale);

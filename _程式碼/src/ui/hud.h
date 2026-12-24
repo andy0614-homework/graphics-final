@@ -11,6 +11,7 @@
 #include "ui/i18n.h"
 #include "ui/shooter.h"
 #include "ui/style_menu.h"
+#include "ui/track_editor.h"
 
 #include <filesystem>
 
@@ -50,6 +51,10 @@ public:
 
 	Audio audio;
 
+	// Control point editing and track files.
+	// 控制點編輯與軌道檔案。
+	TrackEditor editor;
+
 	// Mouse-look of the shooting mode.
 	// 射擊模式的滑鼠瞄準。
 	Shooter shooter;
@@ -73,6 +78,7 @@ private:
 	void drawModeSwitch(core::Game& game, Camera& camera);
 	void drawBar(core::Game& game, Camera& camera);
 	bool drawAdvanced(core::Game& game);
+	bool isEditing(const core::Game& game) const;
 
 	float uiScale = 1.0f;
 	DialogBox dialog;

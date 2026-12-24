@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <locale>
+#include <sstream>
 
 namespace core {
 namespace {
@@ -15,6 +17,33 @@ float seededNoise(unsigned int seed, int step) {
 	const float value = std::sin(static_cast<float>(seed % 9973 + step * 37) * 12.9898f);
 	const float scaled = value * 43758.5453f;
 	return scaled - std::floor(scaled);
+}
+
+// Edited points stay above the water and inside the world.
+// 編輯後的控制點保持在水面上、場景範圍內。
+constexpr float EDGE = 150.0f;
+constexpr float LOWEST = 1.0f;
+constexpr float HIGHEST = 60.0f;
+constexpr float TINY_LENGTH = 0.0001f;
+
+glm::vec3 keepInside(const glm::vec3& position) {
+	return glm::clamp(position, glm::vec3(-EDGE, LOWEST, -EDGE), glm::vec3(EDGE, HIGHEST, EDGE));
+}
+
+// Next line that is neither empty nor a comment.
+// 下一個非空白、非註解的行。
+bool nextLine(std::istringstream& input, std::istringstream& line) {
+	std::string text;
+	while (std::getline(input, text)) {
+		const size_t start = text.find_first_not_of(" \t\r");
+		if (start == std::string::npos || text[start] == '#') {
+			continue;
+		}
+		line.clear();
+		line.str(text);
+		return true;
+	}
+	return false;
 }
 
 }  // namespace
@@ -67,7 +96,86 @@ void Track::randomize(unsigned int seed) {
 
 void Track::setType(SplineType newType) {
 	splineType = newType;
+	rebuild();
+}
+
+void Track::rebuild() {
 	arcTable.build(controlPoints, splineType);
+}
+
+bool Track::hasPoint(int index) const {
+	return index >= 0 && index < static_cast<int>(controlPoints.size());
+}
+
+bool Track::insertPoint(int after) {
+	if (!hasPoint(after) || static_cast<int>(controlPoints.size()) >= MAX_POINTS) {
+		return false;
+	}
+	const float middle = static_cast<float>(after) + 0.5f;
+	const glm::vec3 position = evaluateSpline(controlPoints, splineType, middle);
+	controlPoints.insert(controlPoints.begin() + after + 1, keepInside(position));
+	rebuild();
+	return true;
+}
+
+bool Track::removePoint(int index) {
+	if (!hasPoint(index) || static_cast<int>(controlPoints.size()) <= MIN_POINTS) {
+		return false;
+	}
+	controlPoints.erase(controlPoints.begin() + index);
+	rebuild();
+	return true;
+}
+
+bool Track::movePoint(int index, const glm::vec3& position) {
+	if (!hasPoint(index)) {
+		return false;
+	}
+	controlPoints[index] = keepInside(position);
+	rebuild();
+	return true;
+}
+
+std::string Track::toText() const {
+	std::ostringstream output;
+	output.imbue(std::locale::classic());
+	output << controlPoints.size() << "\n";
+	for (const glm::vec3& point : controlPoints) {
+		output << point.x << " " << point.y << " " << point.z << "\n";
+	}
+	return output.str();
+}
+
+bool Track::fromText(const std::string& text) {
+	std::istringstream input(text);
+	std::istringstream line;
+	line.imbue(std::locale::classic());
+	int count = 0;
+	if (!nextLine(input, line) || !(line >> count) || count < MIN_POINTS || count > MAX_POINTS) {
+		return false;
+	}
+	std::vector<glm::vec3> loaded;
+	for (int i = 0; i < count; ++i) {
+		glm::vec3 point(0.0f);
+		// Extra numbers on a line (orientation in other formats) are ignored.
+		// 行尾多出的數字（其他格式的方向向量）忽略。
+		if (!nextLine(input, line) || !(line >> point.x >> point.y >> point.z)) {
+			return false;
+		}
+		loaded.push_back(keepInside(point));
+	}
+	// Identical points everywhere would leave the curve without a direction.
+	// 全部重疊的點會讓曲線沒有方向。
+	float spread = 0.0f;
+	for (const glm::vec3& point : loaded) {
+		spread = std::max(spread, glm::length(point - loaded.front()));
+	}
+	if (spread < TINY_LENGTH) {
+		return false;
+	}
+	controlPoints = loaded;
+	rebuild();
+	return true;
 }
 
 SplineType Track::type() const {
@@ -89,8 +197,18 @@ float Track::parameterAt(float distance) const {
 Frame Track::frameAt(float u) const {
 	Frame frame;
 	frame.position = evaluateSpline(controlPoints, splineType, u);
-	frame.forward = glm::normalize(evaluateTangent(controlPoints, splineType, u));
-	frame.right = glm::normalize(glm::cross(frame.forward, glm::vec3(0.0f, 1.0f, 0.0f)));
+	// Edited points can stack up, so guard against zero-length vectors.
+	// 編輯後的點可能重疊或垂直，避免零長度向量。
+	const glm::vec3 tangent = evaluateTangent(controlPoints, splineType, u);
+	frame.forward = glm::vec3(0.0f, 0.0f, 1.0f);
+	if (glm::length(tangent) > TINY_LENGTH) {
+		frame.forward = glm::normalize(tangent);
+	}
+	const glm::vec3 side = glm::cross(frame.forward, glm::vec3(0.0f, 1.0f, 0.0f));
+	frame.right = glm::vec3(1.0f, 0.0f, 0.0f);
+	if (glm::length(side) > TINY_LENGTH) {
+		frame.right = glm::normalize(side);
+	}
 	frame.up = glm::cross(frame.right, frame.forward);
 	return frame;
 }

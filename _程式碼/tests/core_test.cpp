@@ -187,9 +187,41 @@ void testSpeed() {
 	expect(game.handleRequest("POST", "/combat/fire", "{}").code == 400, "bad shot body");
 }
 
+// Add, move and remove control points, then save and load them.
+// 控制點新增、移動、刪除，再存檔與讀檔。
+void testTrackEditing() {
+	core::Game game;
+	const size_t count = game.track().points().size();
+	expect(game.handleRequest("POST", "/track/point", "{\"after\":0}").code == 200, "add point");
+	expect(game.track().points().size() == count + 1, "one more point");
+	const std::string move = "{\"index\":1,\"position\":[3,9,4]}";
+	expect(game.handleRequest("PUT", "/track/point", move).code == 200, "move point");
+	expect(game.track().points()[1] == glm::vec3(3.0f, 9.0f, 4.0f), "moved position");
+
+	const std::string file = "{\"path\":\"track_test.txt\"}";
+	expect(game.handleRequest("POST", "/track/save", file).code == 200, "save");
+	const std::string saved = game.track().toText();
+	expect(game.handleRequest("DELETE", "/track/point", "{\"index\":1}").code == 200, "remove");
+	expect(game.track().points().size() == count, "one point less");
+	expect(game.handleRequest("POST", "/track/load", file).code == 200, "load");
+	expect(game.track().toText() == saved, "loaded track equals the saved one");
+
+	core::Track track;
+	expect(!track.fromText("3\n0 0 0\n1 1 1\n2 2 2\n"), "too few points");
+	expect(!track.fromText("4\n0 1 0\n"), "missing lines");
+	expect(!track.fromText("4\n0 1 0\n0 1 0\n0 1 0\n0 1 0\n"), "stacked points");
+	while (track.removePoint(0)) {
+	}
+	expect(static_cast<int>(track.points().size()) == core::MIN_POINTS, "keeps the minimum");
+	expect(game.handleRequest("POST", "/track/load", "{\"path\":\"none.txt\"}").code == 400,
+	       "missing file");
+	std::filesystem::remove("track_test.txt");
+}
+
 }  // namespace
 
 int main() {
+	testTrackEditing();
 	testCombat();
 	testRandomTrack();
 	testSpeed();

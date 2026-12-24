@@ -273,7 +273,9 @@ void runFrame(App& app, GLFWwindow* window, float seconds, float time) {
 	ImGui_ImplGlfw_NewFrame();
 	ImGui::NewFrame();
 	const bool isShooting = app.game.mode() == core::GameMode::Shooting;
-	if (!isShooting) {
+	// Dragging a control point must not turn the camera too.
+	// 拖曳控制點時不同時旋轉攝影機。
+	if (!isShooting && !app.hud.editor.isGrabbing()) {
 		handleDrag(app.camera);
 	}
 	// The advanced panel and the result screen need the cursor.

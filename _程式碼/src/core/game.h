@@ -98,6 +98,14 @@ private:
 	Response fireWeapon(const std::string& body);
 	Response selectWeapon(const std::string& body);
 	Response newTrack(const std::string& body);
+	Response trackResponse() const;
+	Response editPoint(const std::string& method, const std::string& body);
+	Response saveTrack(const std::string& body);
+	Response loadTrack(const std::string& body);
+
+	// Keep the train on the loop after its length changed.
+	// 軌道長度改變後讓列車留在軌道上。
+	void rewrapTrain();
 
 	// Faster downhill, slower uphill, changed gradually.
 	// 下坡快、上坡慢，且逐漸變化。

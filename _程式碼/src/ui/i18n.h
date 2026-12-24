@@ -53,6 +53,16 @@ enum class Text {
 	TrainSpeed,
 	AutoSpeed,
 	Comfort,
+	PointIndex,
+	PointPosition,
+	AddPoint,
+	RemovePoint,
+	SaveTrack,
+	LoadTrack,
+	EditHint,
+	TrackSaved,
+	TrackLoaded,
+	TrackFailed,
 	Count
 };
 

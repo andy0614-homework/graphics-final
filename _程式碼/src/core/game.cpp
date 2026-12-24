@@ -8,6 +8,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <nlohmann/json.hpp>
 
 namespace core {
@@ -199,6 +202,83 @@ Response Game::newTrack(const std::string& body) {
 	return stateResponse();
 }
 
+void Game::rewrapTrain() {
+	distance = std::fmod(distance, coaster.length());
+	if (isArcLength) {
+		parameter = coaster.parameterAt(distance);
+		return;
+	}
+	parameter = std::fmod(parameter, static_cast<float>(coaster.points().size()));
+}
+
+Response Game::trackResponse() const {
+	Json points = Json::array();
+	for (const glm::vec3& point : coaster.points()) {
+		points.push_back({point.x, point.y, point.z});
+	}
+	return {200, Json{{"points", points}}.dump()};
+}
+
+Response Game::editPoint(const std::string& method, const std::string& body) {
+	bool isDone = false;
+	try {
+		const Json request = Json::parse(body);
+		if (method == "POST") {
+			isDone = coaster.insertPoint(request.at("after").get<int>());
+		} else if (method == "PUT") {
+			const auto spot = request.at("position").get<std::array<float, 3>>();
+			isDone = coaster.movePoint(request.at("index").get<int>(),
+			                           glm::vec3(spot[0], spot[1], spot[2]));
+		} else if (method == "DELETE") {
+			isDone = coaster.removePoint(request.at("index").get<int>());
+		}
+	} catch (const Json::exception& error) {
+		LOG_ERROR("bad point body '" + body + "': " + error.what());
+		return {400, Json{{"error", "bad body"}}.dump()};
+	}
+	if (!isDone) {
+		return {409, Json{{"error", "point cannot be changed"}}.dump()};
+	}
+	rewrapTrain();
+	return trackResponse();
+}
+
+Response Game::saveTrack(const std::string& body) {
+	try {
+		const std::string path = Json::parse(body).at("path").get<std::string>();
+		std::ofstream file(std::filesystem::u8path(path), std::ios::binary);
+		file << coaster.toText();
+		file.close();
+		if (!file) {
+			LOG_ERROR("cannot write track file " + path);
+			return {500, Json{{"error", "cannot write file"}}.dump()};
+		}
+	} catch (const Json::exception& error) {
+		LOG_ERROR("bad save body '" + body + "': " + error.what());
+		return {400, Json{{"error", "bad body"}}.dump()};
+	}
+	return trackResponse();
+}
+
+Response Game::loadTrack(const std::string& body) {
+	try {
+		const std::string path = Json::parse(body).at("path").get<std::string>();
+		std::ifstream file(std::filesystem::u8path(path), std::ios::binary);
+		const std::string text((std::istreambuf_iterator<char>(file)),
+		                       std::istreambuf_iterator<char>());
+		if (!coaster.fromText(text)) {
+			LOG_ERROR("cannot load track file " + path);
+			return {400, Json{{"error", "bad track file"}}.dump()};
+		}
+	} catch (const Json::exception& error) {
+		LOG_ERROR("bad load body '" + body + "': " + error.what());
+		return {400, Json{{"error", "bad body"}}.dump()};
+	}
+	distance = 0.0f;
+	parameter = 0.0f;
+	return trackResponse();
+}
+
 RenderStyle Game::renderStyle() const {
 	return style;
 }
@@ -288,15 +368,23 @@ Response Game::handleRequest(const std::string& method, const std::string& path,
 		fight.reload();
 		return combatResponse();
 	}
-	if (method == "POST" && path == "/combat/reload") {
-		fight.reload();
-		return combatResponse();
-	}
 	if (method == "POST" && path == "/combat/weapon") {
 		return selectWeapon(body);
 	}
 	if (method == "POST" && path == "/track/random") {
 		return newTrack(body);
+	}
+	if (method == "GET" && path == "/track") {
+		return trackResponse();
+	}
+	if (path == "/track/point") {
+		return editPoint(method, body);
+	}
+	if (method == "POST" && path == "/track/save") {
+		return saveTrack(body);
+	}
+	if (method == "POST" && path == "/track/load") {
+		return loadTrack(body);
 	}
 	if (method == "POST" && path == "/combat/restart") {
 		fight.reset();

@@ -58,6 +58,16 @@ const Entry ENTRIES[static_cast<int>(Text::Count)] = {
     {"車速", "Speed"},
     {"依坡度自動變速", "Speed follows the slope"},
     {"防暈模式", "Motion comfort"},
+    {"控制點", "Point"},
+    {"位置 X Y Z", "X Y Z"},
+    {"新增", "Add"},
+    {"刪除", "Remove"},
+    {"存檔", "Save"},
+    {"讀檔", "Load"},
+    {"點選並拖曳控制點；按住 Shift 調高度", "Click and drag a point; hold Shift for height"},
+    {"軌道已存檔", "Track saved"},
+    {"軌道已讀取", "Track loaded"},
+    {"檔案操作失敗", "File operation failed"},
 };
 
 }  // namespace
