@@ -84,7 +84,9 @@ enum class CombatEventKind {
 	Jump,
 	JumpGood,
 	JumpMiss,
-	Combo
+	Combo,
+	Beam,
+	Ducked
 };
 
 // Something that just happened, for effects and on-screen text.
@@ -161,6 +163,9 @@ public:
 	const std::vector<Weapon>& weapons() const;
 	const std::vector<EnemyType>& enemyTypes() const;
 	int weaponIndex() const;
+	// The weapon held before this one.
+	// 上一把武器。
+	int lastWeapon() const;
 	CombatPhase phase() const;
 	int level() const;
 	int levelCount() const;
@@ -218,6 +223,7 @@ private:
 	float cooldown = 0.0f;
 	std::vector<int> loaded;
 	float reloading = 0.0f;
+	int previousHeld = 0;
 	bool isBossWaiting = true;
 	int streak = 0;
 	float streakTime = 0.0f;

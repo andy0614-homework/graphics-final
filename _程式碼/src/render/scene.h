@@ -30,6 +30,10 @@ void buildBeacon(Mesh& lantern, Mesh& beams);
 // blownStart 到 blownEnd 之間不鋪軌（負值代表沒有）。
 void buildTrack(Mesh& mesh, const core::Track& track, float blownStart, float blownEnd);
 
+// A low wooden beam on two posts, centred on the rail origin.
+// 兩根柱子撐著的低木樑，以軌道原點為中心。
+void buildBeam(Mesh& mesh);
+
 // Who or what a train car carries.
 // 車廂載的是誰或什麼。
 enum class CarKind { Head, Conductor, Cargo };

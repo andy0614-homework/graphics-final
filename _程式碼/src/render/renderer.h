@@ -92,6 +92,7 @@ private:
 	Shader compositeShader;
 	Mesh scenery;
 	Mesh rails;
+	Mesh lowBeam;
 	int railsRevision = 0;
 	Mesh cars[3];
 	Mesh hero;

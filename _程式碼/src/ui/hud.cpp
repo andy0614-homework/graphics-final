@@ -83,6 +83,17 @@ void Hud::apply(Action action, core::Game& game, Camera& camera) {
 		game.handleRequest("POST", "/combat/weapon", Json{{"index", slot}}.dump());
 		return;
 	}
+	if (action == Action::LastWeapon) {
+		if (isShooting) {
+			const int slot = game.combat().lastWeapon();
+			game.handleRequest("POST", "/combat/weapon", Json{{"index", slot}}.dump());
+		}
+		return;
+	}
+	if (action == Action::Duck) {
+		game.handleRequest("POST", "/combat/duck", "");
+		return;
+	}
 	if (action == Action::Reload) {
 		game.handleRequest("POST", "/combat/reload", "");
 		return;

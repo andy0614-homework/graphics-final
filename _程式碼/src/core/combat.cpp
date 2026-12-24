@@ -528,6 +528,12 @@ bool Combat::fire(const glm::vec3& origin, const glm::vec3& direction) {
 	}
 	const Weapon& weapon = arsenal[held];
 	if (weapon.magazine > 0 && loaded[held] == 0) {
+		// An empty gun swaps to the pistol while it still has rounds.
+		// 打光時若手槍還有子彈就直接換手槍。
+		if (held != 0 && loaded[0] > 0) {
+			selectWeapon(0);
+			return false;
+		}
 		reload();
 		return false;
 	}
@@ -572,8 +578,13 @@ void Combat::selectWeapon(int index) {
 	// 換武器會取消換彈。
 	if (wanted != held) {
 		reloading = 0.0f;
+		previousHeld = held;
 	}
 	held = wanted;
+}
+
+int Combat::lastWeapon() const {
+	return previousHeld;
 }
 
 std::vector<CombatEvent> Combat::takeEvents() {
@@ -613,6 +624,8 @@ int Combat::combo() const {
 void Combat::addRailEvent(CombatEventKind kind, const glm::vec3& spot) {
 	events.push_back({kind, spot, spot, 0, 0.0f, false});
 	if (kind == CombatEventKind::JumpGood) {
+		addCombo(3);
+	} else if (kind == CombatEventKind::Ducked) {
 		addCombo(3);
 	} else if (kind == CombatEventKind::JumpMiss) {
 		streak = 0;

@@ -627,6 +627,14 @@ void CombatView::drawRails(const core::Game& game, Language language, float scal
 		drawHealthBar(ImVec2(spot.x, spot.y + 34.0f * scale), 260.0f * scale, left, WARN_COLOR,
 		              scale);
 	}
+	const float low = game.duckPrompt();
+	if (low > 0.0f) {
+		const ImVec2 spot(size.x * 0.5f, size.y * 0.76f);
+		drawLabel(spot, ImGui::GetFontSize() * 2.4f, WARN_COLOR,
+		          translate(Text::DuckPrompt, language));
+		drawHealthBar(ImVec2(spot.x, spot.y + 34.0f * scale), 260.0f * scale, low, WARN_COLOR,
+		              scale);
+	}
 	if (ImGui::GetTime() - railTime < 1.6) {
 		drawLabel(ImVec2(size.x * 0.5f, size.y * 0.37f), ImGui::GetFontSize() * 1.8f, WARN_COLOR,
 		          translate(railText, language));

@@ -288,7 +288,36 @@ void testJumps() {
 	}
 }
 
+// Ducking passes under the beam, standing still hits it.
+// 蹲下可通過橫樑，站著會撞到。
+void testBeam() {
+	core::Track track;
+	track.randomize(7);
+	for (int attempt = 0; attempt < 2; ++attempt) {
+		core::Jumps jumps;
+		jumps.reset(track);
+		int ducked = 0;
+		int bumped = 0;
+		float distance = 0.0f;
+		for (int i = 0; i < 60 * 90; ++i) {
+			distance = std::fmod(distance + 10.0f / 60.0f, track.length());
+			if (attempt == 1) {
+				jumps.duck();
+			}
+			const core::JumpResult result = jumps.update(1.0f / 60.0f, distance, 10.0f, track);
+			ducked += result == core::JumpResult::Ducked;
+			bumped += result == core::JumpResult::Bumped;
+		}
+		if (attempt == 0) {
+			expect(bumped > 0 && ducked == 0, "standing hits the beam");
+		} else {
+			expect(ducked > bumped, "ducking passes the beam");
+		}
+	}
+}
+
 int main() {
+	testBeam();
 	testJumps();
 	testTrackEditing();
 	testCombat();

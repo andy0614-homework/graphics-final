@@ -317,6 +317,18 @@ void buildTrack(Mesh& mesh, const core::Track& track, float blownStart, float bl
 	}
 }
 
+void buildBeam(Mesh& mesh) {
+	const glm::vec4 wood(0.45f, 0.27f, 0.14f, 0.05f);
+	const glm::vec4 warn(1.0f, 0.82f, 0.1f, 0.2f);
+	for (float side : {-2.2f, 2.2f}) {
+		mesh.addBlock({side, 1.6f, 0.0f}, {0.35f, 3.6f, 0.35f}, wood);
+	}
+	mesh.addBlock({0.0f, 3.1f, 0.0f}, {4.8f, 0.5f, 0.45f}, wood);
+	for (float x = -1.8f; x <= 1.8f; x += 0.9f) {
+		mesh.addBlock({x, 3.1f, 0.0f}, {0.4f, 0.54f, 0.49f}, warn);
+	}
+}
+
 void buildCar(Mesh& mesh, CarKind kind) {
 	glm::vec4 body(0.18f, 0.62f, 0.74f, 0.0f);
 	if (kind == CarKind::Head) {

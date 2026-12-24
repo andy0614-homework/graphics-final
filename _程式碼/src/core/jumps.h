@@ -11,7 +11,7 @@ namespace core {
 
 // What happened to the rails during one update.
 // 一次更新中軌道發生的事。
-enum class JumpResult { None, Exploded, Cleared, Missed };
+enum class JumpResult { None, Exploded, Cleared, Missed, BeamAhead, Ducked, Bumped };
 
 class Jumps {
 public:
@@ -30,6 +30,19 @@ public:
 	// Time left to press, 1 down to 0; 0 when nothing is near.
 	// 剩餘按鍵時間 1 到 0；附近沒有斷軌時為 0。
 	float prompt(float distance, float speed) const;
+
+	// Crouch for a moment to pass under a beam.
+	// 短暫蹲下以通過橫樑。
+	void duck();
+	// 0 standing, 1 fully crouched.
+	// 0 站立、1 完全蹲下。
+	float crouch() const;
+	// Where the low beam hangs; negative when there is none.
+	// 低樑位置；沒有時為負值。
+	float beamAt() const;
+	// Time left before the beam arrives, 1 down to 0.
+	// 橫樑到達前的剩餘時間 1 到 0。
+	float beamPrompt(float distance, float speed) const;
 
 	// Height of the car at this place while jumping.
 	// 跳躍中某位置車廂的高度。
@@ -54,6 +67,9 @@ private:
 	// 列車前方最近的斷軌。
 	bool findNext(float distance, Range& found, float& gap) const;
 	bool blow(float distance, float speed, const Track& track);
+	bool isFlat(float start, float stretch, const Track& track) const;
+	JumpResult updateBeam(float seconds, float moved, float distance, float speed,
+	                      const Track& track);
 
 	std::vector<Range> fixed;
 	Range blown{-1.0f, -1.0f};
@@ -62,6 +78,9 @@ private:
 	float blowWait = 9.0f;
 	float previous = 0.0f;
 	bool isArmed = false;
+	float beam = -1.0f;
+	float beamWait = 16.0f;
+	float ducking = 0.0f;
 	int changes = 0;
 };
 

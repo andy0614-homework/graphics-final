@@ -71,6 +71,7 @@ enum class Text {
 	People,
 	BeachAttacked,
 	JumpPrompt,
+	DuckPrompt,
 	JumpGood,
 	JumpMiss,
 	RailBlown,

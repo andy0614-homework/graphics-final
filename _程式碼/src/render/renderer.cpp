@@ -173,6 +173,8 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 	}
 	buildHero(hero);
 	hero.upload();
+	buildBeam(lowBeam);
+	lowBeam.upload();
 	for (int i = 0; i < CREATURE_COUNT; ++i) {
 		buildCreature(i, bodies[i], parts[i]);
 		bodies[i].upload();
@@ -269,6 +271,13 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 	rails.draw();
 	for (int layer = 0; layer < game.quality().detailLayers; ++layer) {
 		details[layer].draw();
+	}
+
+	const float beamPlace = game.jumps().beamAt();
+	if (game.mode() == core::GameMode::Shooting && beamPlace >= 0.0f) {
+		const core::Track& loop = game.track();
+		sceneShader.set("uModel", carMatrix(loop.frameAt(loop.parameterAt(beamPlace))));
+		lowBeam.draw();
 	}
 
 	for (int i = 0; i < CAR_COUNT; ++i) {

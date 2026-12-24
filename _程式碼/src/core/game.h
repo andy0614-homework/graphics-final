@@ -94,6 +94,7 @@ public:
 	// Broken rails ahead: time left to press jump, and the blown stretch.
 	// 前方斷軌：剩餘按鍵時間與被炸掉的路段。
 	float jumpPrompt() const;
+	float duckPrompt() const;
 	const Jumps& jumps() const;
 
 private:

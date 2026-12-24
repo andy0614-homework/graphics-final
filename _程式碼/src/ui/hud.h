@@ -21,6 +21,8 @@ namespace ui {
 // 玩家可下的動作，與按鍵、按鈕脫鉤。
 enum class Action {
 	ToggleRun,
+	LastWeapon,
+	Duck,
 	ViewRide,
 	ViewChase,
 	ViewFree,

@@ -76,6 +76,7 @@ const Entry ENTRIES[static_cast<int>(Text::Count)] = {
     {"遊客", "Visitors"},
     {"沙灘被攻擊！", "The beach is under attack!"},
     {"按 E 跳躍！", "Press E to jump!"},
+    {"按 S 低頭！", "Press S to duck!"},
     {"漂亮！", "Nice jump!"},
     {"摔到了！", "Crashed!"},
     {"前方鐵軌被炸斷！", "The rails ahead are blown!"},

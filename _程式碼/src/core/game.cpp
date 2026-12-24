@@ -78,6 +78,12 @@ void Game::updateRails(float seconds) {
 		fight.addRailEvent(CombatEventKind::Explosion, spot);
 	} else if (result == JumpResult::Cleared) {
 		fight.addRailEvent(CombatEventKind::JumpGood, heroPosition());
+	} else if (result == JumpResult::BeamAhead) {
+		fight.addRailEvent(CombatEventKind::Beam, heroPosition());
+	} else if (result == JumpResult::Ducked) {
+		fight.addRailEvent(CombatEventKind::Ducked, heroPosition());
+	} else if (result == JumpResult::Bumped) {
+		fight.addRailEvent(CombatEventKind::JumpMiss, heroPosition());
 	} else if (result == JumpResult::Missed) {
 		fight.addRailEvent(CombatEventKind::JumpMiss, heroPosition());
 	}
@@ -96,6 +102,13 @@ float Game::jumpPrompt() const {
 		return 0.0f;
 	}
 	return rails.prompt(distance, currentSpeed());
+}
+
+float Game::duckPrompt() const {
+	if (playMode != GameMode::Shooting) {
+		return 0.0f;
+	}
+	return rails.beamPrompt(distance, currentSpeed());
 }
 
 const Jumps& Game::jumps() const {
@@ -374,7 +387,10 @@ void Game::addFrameTiming(float gpuMilliseconds, float frameMilliseconds) {
 Frame Game::trainFrame(float offsetBehind) const {
 	if (isArcLength) {
 		Frame frame = coaster.frameAt(coaster.parameterAt(distance - offsetBehind));
-		frame.position += frame.up * rails.lift(distance - offsetBehind);
+		// The rider sits lower while ducking.
+		// 蹲下時乘客位置降低。
+		const float height = rails.lift(distance - offsetBehind) - rails.crouch() * 1.1f;
+		frame.position += frame.up * height;
 		return frame;
 	}
 	const float count = static_cast<float>(coaster.points().size());
@@ -414,6 +430,10 @@ Response Game::handleRequest(const std::string& method, const std::string& path,
 	}
 	if (method == "POST" && path == "/combat/reload") {
 		fight.reload();
+		return combatResponse();
+	}
+	if (method == "POST" && path == "/combat/duck") {
+		rails.duck();
 		return combatResponse();
 	}
 	if (method == "POST" && path == "/combat/jump") {
