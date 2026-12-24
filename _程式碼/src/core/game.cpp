@@ -120,6 +120,9 @@ void Game::updateFork(float seconds) {  // Forks only lead somewhere while a cir
 	if (result == ForkResult::Ahead) {
 		fight.addRailEvent(CombatEventKind::ForkAhead, heroPosition());
 	}
+	if (result == ForkResult::Missed && isNeeded) {
+		fight.addRailEvent(CombatEventKind::RepairMissed, heroPosition());
+	}
 	const bool isFaultBranch = split.side() == split.faultSide();
 	if (result == ForkResult::Entered && isFaultBranch && split.hasGap()) {
 		rails.breakAt(split.gapStart(), split.gapEnd());

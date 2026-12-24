@@ -223,7 +223,7 @@ bool Game::importSnapshot(const std::string& text) {
 			const int type = item.at(3).get<int>();
 			// Hit and kill events name an enemy type; reject unknown ones.
 			// 命中與擊落事件帶敵人種類，未知的丟掉。
-			if (kind < 0 || kind > static_cast<int>(CombatEventKind::PowerCut) || type < 0) {
+			if (kind < 0 || kind > static_cast<int>(CombatEventKind::RepairMissed) || type < 0) {
 				continue;
 			}
 			const bool isEnemyEvent = kind == static_cast<int>(CombatEventKind::Hit) ||

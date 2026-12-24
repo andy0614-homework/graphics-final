@@ -56,6 +56,9 @@ constexpr float BITE_REACH = 2.0f;
 // 這麼久沒有擊落或跳躍，連擊就中斷。
 constexpr float COMBO_SECONDS = 6.0f;
 constexpr int COMBO_REWARD_EVERY = 10;
+// A smaller cheer comes this often.
+// 較小的喝采間隔。
+constexpr int COMBO_CHEER_EVERY = 5;
 constexpr float COMBO_HEAL = 15.0f;
 constexpr float MISS_DAMAGE = 12.0f;
 // A repaired circuit heals the tower; while any is broken the tower decays.
@@ -813,15 +816,20 @@ const std::vector<EnemyType>& Combat::enemyTypes() const {
 }
 
 void Combat::addCombo(int amount) {
-	const int before = streak / COMBO_REWARD_EVERY;
+	const int before = streak;
 	streak += amount;
 	streakTime = COMBO_SECONDS;
-	// Every ten in a row heals the hero.
-	// 每累積十連擊回血。
-	if (streak / COMBO_REWARD_EVERY > before) {
-		hero = std::min(hero + COMBO_HEAL, heroMax);
-		events.push_back({CombatEventKind::Combo, {}, {}, streak, COMBO_HEAL, false});
+	if (streak / COMBO_CHEER_EVERY == before / COMBO_CHEER_EVERY) {
+		return;
 	}
+	// Every ten in a row also heals the hero.
+	// 每累積十連擊另外回血。
+	float heal = 0.0f;
+	if (streak / COMBO_REWARD_EVERY > before / COMBO_REWARD_EVERY) {
+		heal = COMBO_HEAL;
+		hero = std::min(hero + heal, heroMax);
+	}
+	events.push_back({CombatEventKind::Combo, {}, {}, streak, heal, false});
 }
 
 int Combat::faults() const {

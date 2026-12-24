@@ -500,6 +500,11 @@ void CombatView::add(const std::vector<core::CombatEvent>& events) {
 			railTime = now;
 			continue;
 		}
+		if (event.kind == core::CombatEventKind::RepairMissed) {
+			railText = Text::RepairMissed;
+			railTime = now;
+			continue;
+		}
 		if (event.kind == core::CombatEventKind::PersonHit) {
 			beachTime = now;
 			continue;
@@ -698,13 +703,62 @@ void CombatView::drawRails(const core::Game& game, Language language, float scal
 		drawLabel(ImVec2(size.x * 0.5f, size.y * 0.37f), ImGui::GetFontSize() * 1.8f, WARN_COLOR,
 		          translate(railText, language));
 	}
+}
+
+void CombatView::drawCombo(const core::Game& game, Language language, float scale) {
+	const double now = ImGui::GetTime();
 	const int combo = game.combat().combo();
-	if (combo >= 2) {
-		const std::string text =
-		    std::string(translate(Text::Combo, language)) + " x" + std::to_string(combo);
-		drawLabel(ImVec2(size.x * 0.82f, size.y * 0.32f), ImGui::GetFontSize() * 2.2f, WARN_COLOR,
-		          text);
+	if (combo > shownCombo) {
+		comboTime = now;
+		if (combo / 5 > shownCombo / 5) {
+			cheerTime = now;
+		}
 	}
+	shownCombo = combo;
+	if (combo < 2) {
+		return;
+	}
+	// Hotter colours as the chain grows.
+	// 連越多顏色越熱。
+	ImU32 color = WARN_COLOR;
+	if (combo >= 20) {
+		color = IM_COL32(255, 90, 215, 255);
+	} else if (combo >= 10) {
+		color = IM_COL32(255, 80, 60, 255);
+	} else if (combo >= 5) {
+		color = IM_COL32(255, 145, 40, 255);
+	}
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	const float age = static_cast<float>(now - comboTime);
+	const float pop = std::max(1.0f - age * 4.0f, 0.0f);
+	const ImVec2 spot(size.x * 0.82f, size.y * 0.3f);
+	const float grow = 2.2f + std::min(combo, 30) * 0.05f + pop * 1.4f;
+	drawLabel(spot, ImGui::GetFontSize() * grow, color,
+	          std::string(translate(Text::Combo, language)) + " x" + std::to_string(combo));
+	// The chain breaks when this bar runs out.
+	// 這條跑完連擊就斷。
+	const float left = std::max(1.0f - age / 6.0f, 0.0f);
+	drawHealthBar(ImVec2(spot.x, spot.y + 46.0f * scale), 180.0f * scale, left, color, scale);
+
+	const float cheer = static_cast<float>(now - cheerTime);
+	if (cheer > 0.9f) {
+		return;
+	}
+	Text word = Text::CheerNice;
+	if (combo >= 20) {
+		word = Text::CheerUnstoppable;
+	} else if (combo >= 10) {
+		word = Text::CheerWild;
+	}
+	const float fade = 1.0f - cheer / 0.9f;
+	const float burst = 1.0f + std::max(1.0f - cheer * 6.0f, 0.0f);
+	drawLabel(ImVec2(size.x * 0.5f, size.y * 0.27f), ImGui::GetFontSize() * 2.8f * burst, color,
+	          translate(word, language));
+	// A thin glowing frame flashes round the screen.
+	// 畫面四周閃一圈光框。
+	const ImU32 glow = (color & 0x00FFFFFF) | (static_cast<ImU32>(fade * 190.0f) << 24);
+	ImGui::GetBackgroundDrawList()->AddRect(ImVec2(0.0f, 0.0f), size, glow, 0.0f, 0,
+	                                        26.0f * scale * fade);
 }
 
 void CombatView::draw(core::Game& game, const render::View& view, Language language, bool isAiming,
@@ -717,6 +771,7 @@ void CombatView::draw(core::Game& game, const render::View& view, Language langu
 	drawHurtArrow(view, language, scale);
 	drawBossBanner();
 	drawRails(game, language, scale);
+	drawCombo(game, language, scale);
 	drawEnemyMarks(game, view, scale);
 	drawPeopleBars(game, view, scale);
 	if (ImGui::GetTime() - beachTime < 1.5) {

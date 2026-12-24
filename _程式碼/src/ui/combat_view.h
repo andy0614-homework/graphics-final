@@ -50,6 +50,13 @@ private:
 	double beachTime = -10.0;
 	// Latest rail message and when it appeared.
 	// 最近的軌道訊息與出現時間。
+	// Pops the combo number, and cheers at every fifth.
+	// 連擊數字彈跳，每逢五次喝采。
+	void drawCombo(const core::Game& game, Language language, float scale);
+
+	int shownCombo = 0;
+	double comboTime = -10.0;
+	double cheerTime = -10.0;
 	Text railText = Text::RailBlown;
 	double railTime = -10.0;
 

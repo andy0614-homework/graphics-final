@@ -110,7 +110,8 @@ enum class CombatEventKind {
 	Ducked,
 	ForkAhead,
 	Repair,
-	PowerCut
+	PowerCut,
+	RepairMissed
 };
 
 // Something that just happened, for effects and on-screen text.
