@@ -210,7 +210,8 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 
 void Renderer::rebuildTrack(const core::Game& game) {
 	rails.clear();
-	buildTrack(rails, game.track());
+	buildTrack(rails, game.track(), game.jumps().blownStart(), game.jumps().blownEnd());
+	railsRevision = game.jumps().revision();
 	rails.upload();
 }
 
@@ -558,6 +559,9 @@ void Renderer::drawPost(int width, int height, int blurPasses) {
 
 void Renderer::draw(const core::Game& game, const View& view, int width, int height, float time,
                     bool isPointsVisible) {
+	if (railsRevision != game.jumps().revision()) {
+		rebuildTrack(game);
+	}
 	const core::QualitySettings quality = game.quality();
 	resizeTargets(width, height, quality);
 	timer.begin();

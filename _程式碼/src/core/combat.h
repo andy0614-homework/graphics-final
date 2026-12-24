@@ -71,7 +71,21 @@ struct Enemy {
 	int victim;
 };
 
-enum class CombatEventKind { Shot, Hit, Kill, HeroHit, TowerHit, Reload, BossArrive, PersonHit };
+enum class CombatEventKind {
+	Shot,
+	Hit,
+	Kill,
+	HeroHit,
+	TowerHit,
+	Reload,
+	BossArrive,
+	PersonHit,
+	Explosion,
+	Jump,
+	JumpGood,
+	JumpMiss,
+	Combo
+};
 
 // Something that just happened, for effects and on-screen text.
 // 剛發生的事，供特效與畫面文字使用。
@@ -137,6 +151,13 @@ public:
 	// 每位遊客的血量；0 代表倒下。
 	const std::vector<float>& people() const;
 	int peopleLeft() const;
+
+	// Rail events: an explosion, the take-off and how the jump ended.
+	// 軌道事件：爆炸、起跳與跳躍結果。
+	void addRailEvent(CombatEventKind kind, const glm::vec3& spot);
+	// Kills and good jumps in a row.
+	// 連續擊落與成功跳躍次數。
+	int combo() const;
 	const std::vector<Weapon>& weapons() const;
 	const std::vector<EnemyType>& enemyTypes() const;
 	int weaponIndex() const;
@@ -155,6 +176,7 @@ private:
 	void readConfig(const std::string& storyText);
 	void startLevel(int number);
 	void refill();
+	void addCombo(int amount);
 	void updateReload(float seconds);
 	void advancePhase(float seconds, const Battlefield& field);
 	void spawnEnemies(float seconds, const Battlefield& field);
@@ -197,6 +219,8 @@ private:
 	std::vector<int> loaded;
 	float reloading = 0.0f;
 	bool isBossWaiting = true;
+	int streak = 0;
+	float streakTime = 0.0f;
 	std::vector<float> beach;
 	int seaQuota = 0;
 	float seaWait = 0.0f;

@@ -48,6 +48,12 @@ private:
 	glm::vec3 hurtFrom{0.0f};
 	double bossTime = -10.0;
 	double beachTime = -10.0;
+	// Latest rail message and when it appeared.
+	// 最近的軌道訊息與出現時間。
+	Text railText = Text::RailBlown;
+	double railTime = -10.0;
+
+	void drawRails(const core::Game& game, Language language, float scale);
 };
 
 }  // namespace ui

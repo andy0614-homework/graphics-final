@@ -4,6 +4,7 @@
 #pragma once
 
 #include "core/combat.h"
+#include "core/jumps.h"
 #include "core/quality.h"
 #include "core/story.h"
 #include "core/track.h"
@@ -90,6 +91,11 @@ public:
 	// 車頭往後某距離處的座標框。
 	Frame trainFrame(float offsetBehind) const;
 
+	// Broken rails ahead: time left to press jump, and the blown stretch.
+	// 前方斷軌：剩餘按鍵時間與被炸掉的路段。
+	float jumpPrompt() const;
+	const Jumps& jumps() const;
+
 private:
 	Response stateResponse() const;
 	Response applySettings(const std::string& body);
@@ -110,6 +116,8 @@ private:
 	// Faster downhill, slower uphill, changed gradually.
 	// 下坡快、上坡慢，且逐漸變化。
 	void updateSpeed(float seconds);
+	void updateRails(float seconds);
+	Response pressJump();
 
 	// Slow down near lamps and stop while people talk.
 	// 靠近燈時減速，對話時停車。
@@ -120,6 +128,7 @@ private:
 	QualityGovernor governor;
 	Story tale;
 	Combat fight;
+	Jumps rails;
 	GameMode playMode = GameMode::Story;
 	RenderStyle style = RenderStyle::Pencil;
 	float throttle = 0.0f;

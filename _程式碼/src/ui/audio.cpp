@@ -58,6 +58,9 @@ const Recipe RECIPES[SOUND_COUNT] = {
     {"reload", 0.12f, 0.5f, 0.5f, 392.0f, 523.25f, 0.16f},
     {"magin", 0.14f, 0.75f, 0.2f, 180.0f, 90.0f, 0.34f},
     {"rack", 0.20f, 0.85f, 0.55f, 330.0f, 140.0f, 0.28f},
+    {"explosion", 0.90f, 0.9f, 0.05f, 110.0f, 30.0f, 0.5f},
+    {"jump", 0.30f, 0.1f, 0.3f, 260.0f, 660.0f, 0.24f},
+    {"combo", 0.35f, 0.1f, 0.3f, 523.25f, 1046.5f, 0.2f},
 };
 
 std::vector<float> synthesise(const Recipe& recipe) {
@@ -256,6 +259,15 @@ void Audio::playEvents(const std::vector<core::CombatEvent>& events) {
 			play(Sound::Hurt);
 		} else if (event.kind == core::CombatEventKind::TowerHit) {
 			play(Sound::Tower);
+		} else if (event.kind == core::CombatEventKind::Explosion) {
+			play(Sound::Explosion);
+		} else if (event.kind == core::CombatEventKind::Jump) {
+			play(Sound::Jump);
+		} else if (event.kind == core::CombatEventKind::JumpGood ||
+		           event.kind == core::CombatEventKind::Combo) {
+			play(Sound::Combo);
+		} else if (event.kind == core::CombatEventKind::JumpMiss) {
+			play(Sound::Hurt);
 		} else if (event.kind == core::CombatEventKind::PersonHit) {
 			play(Sound::Hurt);
 		} else if (event.kind == core::CombatEventKind::Reload) {

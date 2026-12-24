@@ -74,6 +74,13 @@ void Effects::add(const std::vector<core::CombatEvent>& events, const glm::vec3&
 			}
 			continue;
 		}
+		if (event.kind == core::CombatEventKind::Explosion) {
+			for (int i = 0; i < 140; ++i) {
+				const glm::vec3 spread(random() - 0.5f, random(), random() - 0.5f);
+				sparks.push_back({event.position, spread * 26.0f, 0.3f + random() * 0.8f});
+			}
+			continue;
+		}
 		if (event.kind == core::CombatEventKind::Hit) {
 			burst(event.position, 28, 10.0f);
 			continue;
@@ -105,6 +112,14 @@ void Effects::update(float seconds) {
 	const auto isSunk = [](const Drop& drop) { return drop.position.y <= SEA_LEVEL; };
 	drops.erase(std::remove_if(drops.begin(), drops.end(), isSunk), drops.end());
 
+	for (Drop& spark : sparks) {
+		spark.velocity.y -= GRAVITY * seconds;
+		spark.position += spark.velocity * seconds;
+		spark.size -= 0.35f * seconds;
+	}
+	const auto isBurnt = [](const Drop& spark) { return spark.size <= 0.05f; };
+	sparks.erase(std::remove_if(sparks.begin(), sparks.end(), isBurnt), sparks.end());
+
 	for (Corpse& body : bodies) {
 		body.velocity.y -= GRAVITY * seconds;
 		body.position += body.velocity * seconds;
@@ -132,6 +147,7 @@ void Effects::update(float seconds) {
 
 void Effects::clear() {
 	drops.clear();
+	sparks.clear();
 	splats.clear();
 	tracers.clear();
 	bodies.clear();
@@ -141,6 +157,13 @@ void Effects::draw() {
 	mesh.clear();
 	for (const Drop& drop : drops) {
 		mesh.addBlock(drop.position, glm::vec3(drop.size), BLOOD);
+	}
+	for (const Drop& spark : sparks) {
+		glm::vec4 flame(1.0f, 0.62f, 0.12f, 1.0f);
+		if (spark.size < 0.45f) {
+			flame = glm::vec4(0.35f, 0.3f, 0.34f, 0.0f);
+		}
+		mesh.addBlock(spark.position, glm::vec3(spark.size), flame);
 	}
 	for (const Splat& splat : splats) {
 		// Shrink away during the last three seconds.

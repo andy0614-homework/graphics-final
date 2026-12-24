@@ -60,9 +60,46 @@ void Game::update(float seconds) {
 		parameter = std::fmod(parameter + step * count / coaster.length(), count);
 	}
 	if (playMode == GameMode::Shooting) {
+		updateRails(seconds);
 		const glm::vec3 hero = heroPosition();
 		fight.update(seconds, {hero, hero - before, TOWER_TARGET});
 	}
+}
+
+void Game::updateRails(float seconds) {
+	const bool isOver = fight.phase() == CombatPhase::Won || fight.phase() == CombatPhase::Lost;
+	if (!isArcLength || isOver) {
+		return;
+	}
+	const JumpResult result = rails.update(seconds, distance, currentSpeed(), coaster);
+	if (result == JumpResult::Exploded) {
+		const float middle = rails.blownStart() + 4.0f;
+		const glm::vec3 spot = coaster.frameAt(coaster.parameterAt(middle)).position;
+		fight.addRailEvent(CombatEventKind::Explosion, spot);
+	} else if (result == JumpResult::Cleared) {
+		fight.addRailEvent(CombatEventKind::JumpGood, heroPosition());
+	} else if (result == JumpResult::Missed) {
+		fight.addRailEvent(CombatEventKind::JumpMiss, heroPosition());
+	}
+}
+
+Response Game::pressJump() {
+	if (playMode != GameMode::Shooting || !rails.press(distance, currentSpeed())) {
+		return {409, Json{{"error", "nothing to jump"}}.dump()};
+	}
+	fight.addRailEvent(CombatEventKind::Jump, heroPosition());
+	return combatResponse();
+}
+
+float Game::jumpPrompt() const {
+	if (playMode != GameMode::Shooting) {
+		return 0.0f;
+	}
+	return rails.prompt(distance, currentSpeed());
+}
+
+const Jumps& Game::jumps() const {
+	return rails;
 }
 
 const Track& Game::track() const {
@@ -205,10 +242,12 @@ Response Game::newTrack(const std::string& body) {
 	}
 	distance = 0.0f;
 	parameter = 0.0f;
+	rails.reset(coaster);
 	return stateResponse();
 }
 
 void Game::rewrapTrain() {
+	rails.reset(coaster);
 	distance = std::fmod(distance, coaster.length());
 	if (isArcLength) {
 		parameter = coaster.parameterAt(distance);
@@ -282,6 +321,7 @@ Response Game::loadTrack(const std::string& body) {
 	}
 	distance = 0.0f;
 	parameter = 0.0f;
+	rails.reset(coaster);
 	return trackResponse();
 }
 
@@ -333,7 +373,9 @@ void Game::addFrameTiming(float gpuMilliseconds, float frameMilliseconds) {
 
 Frame Game::trainFrame(float offsetBehind) const {
 	if (isArcLength) {
-		return coaster.frameAt(coaster.parameterAt(distance - offsetBehind));
+		Frame frame = coaster.frameAt(coaster.parameterAt(distance - offsetBehind));
+		frame.position += frame.up * rails.lift(distance - offsetBehind);
+		return frame;
 	}
 	const float count = static_cast<float>(coaster.points().size());
 	return coaster.frameAt(parameter - offsetBehind * count / coaster.length());
@@ -373,6 +415,9 @@ Response Game::handleRequest(const std::string& method, const std::string& path,
 	if (method == "POST" && path == "/combat/reload") {
 		fight.reload();
 		return combatResponse();
+	}
+	if (method == "POST" && path == "/combat/jump") {
+		return pressJump();
 	}
 	if (method == "POST" && path == "/combat/weapon") {
 		return selectWeapon(body);
@@ -430,6 +475,7 @@ Response Game::applySettings(const std::string& body) {
 			const int wanted = std::clamp(settings.at("mode").get<int>(), 0, 1);
 			playMode = static_cast<GameMode>(wanted);
 			fight.reset();
+			rails.reset(coaster);
 			isRunning = true;
 		}
 		if (settings.contains("autoQuality")) {
@@ -448,6 +494,7 @@ Response Game::applySettings(const std::string& body) {
 				type = SplineType::BSpline;
 			}
 			coaster.setType(type);
+			rails.reset(coaster);
 		}
 	} catch (const Json::exception& error) {
 		LOG_ERROR("bad settings body '" + body + "': " + error.what());

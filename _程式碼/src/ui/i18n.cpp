@@ -72,6 +72,11 @@ const Entry ENTRIES[static_cast<int>(Text::Count)] = {
     {"王來了！", "The boss is here!"},
     {"遊客", "Visitors"},
     {"沙灘被攻擊！", "The beach is under attack!"},
+    {"按 E 跳躍！", "Press E to jump!"},
+    {"漂亮！", "Nice jump!"},
+    {"摔到了！", "Crashed!"},
+    {"前方鐵軌被炸斷！", "The rails ahead are blown!"},
+    {"連擊", "COMBO"},
 };
 
 }  // namespace

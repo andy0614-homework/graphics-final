@@ -40,6 +40,12 @@ constexpr float BEACH_RADIUS = 10.6f;
 constexpr float BEACH_HEIGHT = 0.9f;
 constexpr float SURFACE_RADIUS = 23.0f;
 constexpr float BITE_REACH = 2.0f;
+// A combo ends after this long without a kill or a jump.
+// 這麼久沒有擊落或跳躍，連擊就中斷。
+constexpr float COMBO_SECONDS = 6.0f;
+constexpr int COMBO_REWARD_EVERY = 10;
+constexpr float COMBO_HEAL = 15.0f;
+constexpr float MISS_DAMAGE = 12.0f;
 constexpr float SEA_SPAWN_SECONDS = 5.0f;
 
 bool isSeaType(int type) {
@@ -136,6 +142,7 @@ void Combat::reset() {
 	hero = heroMax;
 	tower = towerMax;
 	cooldown = 0.0f;
+	streak = 0;
 	events.clear();
 	startLevel(1);
 }
@@ -444,6 +451,7 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 				tower = std::max(tower - type.damage, 0.0f);
 			} else {
 				hero = std::max(hero - type.damage, 0.0f);
+				streak = 0;
 			}
 			events.push_back({kind, goal, enemy.position, enemy.type, type.damage, false});
 			continue;
@@ -465,6 +473,10 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 void Combat::update(float seconds, const Battlefield& field) {
 	cooldown = std::max(cooldown - seconds, 0.0f);
 	updateReload(seconds);
+	streakTime -= seconds;
+	if (streakTime <= 0.0f) {
+		streak = 0;
+	}
 	if (stage == CombatPhase::Won || stage == CombatPhase::Lost) {
 		return;
 	}
@@ -505,6 +517,7 @@ void Combat::damageEnemy(size_t index, float damage, const glm::vec3& spot, bool
 	events.push_back({kind, spot, enemy.position, enemy.type, damage, isCritical});
 	if (kind == CombatEventKind::Kill) {
 		flock.erase(flock.begin() + static_cast<std::ptrdiff_t>(index));
+		addCombo(1);
 	}
 }
 
@@ -579,6 +592,32 @@ const std::vector<Weapon>& Combat::weapons() const {
 
 const std::vector<EnemyType>& Combat::enemyTypes() const {
 	return types;
+}
+
+void Combat::addCombo(int amount) {
+	const int before = streak / COMBO_REWARD_EVERY;
+	streak += amount;
+	streakTime = COMBO_SECONDS;
+	// Every ten in a row heals the hero.
+	// 每累積十連擊回血。
+	if (streak / COMBO_REWARD_EVERY > before) {
+		hero = std::min(hero + COMBO_HEAL, heroMax);
+		events.push_back({CombatEventKind::Combo, {}, {}, streak, COMBO_HEAL, false});
+	}
+}
+
+int Combat::combo() const {
+	return streak;
+}
+
+void Combat::addRailEvent(CombatEventKind kind, const glm::vec3& spot) {
+	events.push_back({kind, spot, spot, 0, 0.0f, false});
+	if (kind == CombatEventKind::JumpGood) {
+		addCombo(3);
+	} else if (kind == CombatEventKind::JumpMiss) {
+		streak = 0;
+		hero = std::max(hero - MISS_DAMAGE, 0.0f);
+	}
 }
 
 const std::vector<float>& Combat::people() const {

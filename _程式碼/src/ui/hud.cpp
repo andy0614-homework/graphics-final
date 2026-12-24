@@ -116,6 +116,8 @@ void Hud::apply(Action action, core::Game& game, Camera& camera) {
 	} else if (action == Action::Interact) {
 		if (game.mode() == core::GameMode::Story) {
 			dialog.interact(game);
+		} else {
+			game.handleRequest("POST", "/combat/jump", "");
 		}
 	} else if (action == Action::ToggleAdvanced) {
 		isAdvancedOpen = !isAdvancedOpen;
@@ -226,6 +228,18 @@ void Hud::drawModeSwitch(core::Game& game, Camera& camera) {
 	               uiScale) &&
 	    !isShooting) {
 		apply(Action::NextMode, game, camera);
+	}
+	// The control bar is hidden while shooting, so the style button moves here.
+	// 射擊時沒有下方控制列，畫風按鈕放在這裡。
+	if (isShooting) {
+		const Text styles[core::STYLE_COUNT] = {Text::StyleCartoon, Text::StyleRealistic,
+		                                        Text::StyleAscii, Text::StylePencil};
+		const int style = readState(game).at("style").get<int>();
+		const std::string label = std::string("V  ") + translate(styles[style], language);
+		ImGui::SameLine();
+		if (pillButton("shoot-style", ICON_STYLE, label.c_str(), false, uiScale)) {
+			apply(Action::NextStyle, game, camera);
+		}
 	}
 	ImGui::End();
 }

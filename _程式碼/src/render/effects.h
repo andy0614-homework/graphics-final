@@ -60,6 +60,9 @@ private:
 	float random();
 
 	std::vector<Drop> drops;
+	// Fire and debris of explosions.
+	// 爆炸的火光與碎片。
+	std::vector<Drop> sparks;
 	std::vector<Splat> splats;
 	std::vector<Tracer> tracers;
 	std::vector<Corpse> bodies;

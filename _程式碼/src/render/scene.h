@@ -26,7 +26,9 @@ void buildBeacon(Mesh& lantern, Mesh& beams);
 
 // Rails, ties and supports along the curve.
 // 沿曲線的鐵軌、枕木與支架。
-void buildTrack(Mesh& mesh, const core::Track& track);
+// Pieces between blownStart and blownEnd are left out (negative: none).
+// blownStart 到 blownEnd 之間不鋪軌（負值代表沒有）。
+void buildTrack(Mesh& mesh, const core::Track& track, float blownStart, float blownEnd);
 
 // Who or what a train car carries.
 // 車廂載的是誰或什麼。

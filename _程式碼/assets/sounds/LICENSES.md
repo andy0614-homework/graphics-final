@@ -18,3 +18,12 @@ All files are Creative Commons 0 (public domain) recordings from Freesound, trim
 | `cry_crow.wav` | <https://freesound.org/s/75162/> | crow |
 | `cry_king.wav` | <https://freesound.org/s/861350/> | Seabirds - Ring-billed Gull; Single Call |
 | `cry_splash.wav` | <https://freesound.org/s/398032/> | Splash |
+
+## More sounds 其他音效
+
+All CC0 1.0 (public domain). 全部為 CC0 1.0（公眾領域）。
+
+| File 檔案 | Source 來源 |
+| --- | --- |
+| `explosion.wav`, `jump.wav`, `combo.wav`, `magin.wav`, `rack.wav` | Kenney (<https://kenney.nl>), copy in <https://github.com/kapishdima/soundcn> |
+| `reload.wav` | Meta Open Sound, <https://github.com/facebookincubator/Meta-open-sound> |

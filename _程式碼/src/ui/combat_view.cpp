@@ -463,6 +463,22 @@ void CombatView::add(const std::vector<core::CombatEvent>& events) {
 			hurtFrom = event.from;
 			continue;
 		}
+		if (event.kind == core::CombatEventKind::Explosion) {
+			railText = Text::RailBlown;
+			railTime = now;
+			continue;
+		}
+		if (event.kind == core::CombatEventKind::JumpGood) {
+			railText = Text::JumpGood;
+			railTime = now;
+			continue;
+		}
+		if (event.kind == core::CombatEventKind::JumpMiss) {
+			railText = Text::JumpMiss;
+			railTime = now;
+			hurtTime = now;
+			continue;
+		}
 		if (event.kind == core::CombatEventKind::PersonHit) {
 			beachTime = now;
 			continue;
@@ -585,6 +601,31 @@ void CombatView::drawBossBanner(Language language) {
 	          translate(Text::BossArrives, language));
 }
 
+// Jump prompt with its shrinking time bar, rail messages and the combo count.
+// 跳躍提示與倒數條、軌道訊息、連擊數。
+void CombatView::drawRails(const core::Game& game, Language language, float scale) {
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	const float left = game.jumpPrompt();
+	if (left > 0.0f) {
+		const ImVec2 spot(size.x * 0.5f, size.y * 0.68f);
+		drawLabel(spot, ImGui::GetFontSize() * 2.4f, WARN_COLOR,
+		          translate(Text::JumpPrompt, language));
+		drawHealthBar(ImVec2(spot.x, spot.y + 34.0f * scale), 260.0f * scale, left, WARN_COLOR,
+		              scale);
+	}
+	if (ImGui::GetTime() - railTime < 1.6) {
+		drawLabel(ImVec2(size.x * 0.5f, size.y * 0.37f), ImGui::GetFontSize() * 1.8f, WARN_COLOR,
+		          translate(railText, language));
+	}
+	const int combo = game.combat().combo();
+	if (combo >= 2) {
+		const std::string text =
+		    std::string(translate(Text::Combo, language)) + " x" + std::to_string(combo);
+		drawLabel(ImVec2(size.x * 0.82f, size.y * 0.32f), ImGui::GetFontSize() * 2.2f, WARN_COLOR,
+		          text);
+	}
+}
+
 void CombatView::draw(core::Game& game, const render::View& view, Language language, bool isAiming,
                       float scale) {
 	if (view.isScoped) {
@@ -594,6 +635,7 @@ void CombatView::draw(core::Game& game, const render::View& view, Language langu
 	drawFlash(scale);
 	drawHurtArrow(view, scale);
 	drawBossBanner(language);
+	drawRails(game, language, scale);
 	drawEnemyMarks(game, view, scale);
 	drawPeopleBars(game, view, scale);
 	if (ImGui::GetTime() - beachTime < 1.5) {

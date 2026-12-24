@@ -291,14 +291,21 @@ void buildBeacon(Mesh& lantern, Mesh& beams) {
 	}
 }
 
-void buildTrack(Mesh& mesh, const core::Track& track) {
+void buildTrack(Mesh& mesh, const core::Track& track, float blownStart, float blownEnd) {
 	const float spacing = 1.2f;
 	const int pieces = static_cast<int>(track.length() / spacing);
 	const float step = track.length() / pieces;
-	bool wasGap = track.isGapAt(track.parameterAt(step * (pieces - 0.5f)));
+	const auto isMissing = [&](float distance) {
+		bool isBlown = blownStart >= 0.0f && distance >= blownStart && distance < blownEnd;
+		if (blownStart > blownEnd) {
+			isBlown = distance >= blownStart || distance < blownEnd;
+		}
+		return isBlown || track.isGapAt(track.parameterAt(distance));
+	};
+	bool wasGap = isMissing(step * (pieces - 0.5f));
 	for (int i = 0; i < pieces; ++i) {
 		const core::Frame from = track.frameAt(track.parameterAt(step * i));
-		const bool isGap = track.isGapAt(track.parameterAt(step * (i + 0.5f)));
+		const bool isGap = isMissing(step * (i + 0.5f));
 		if (isGap != wasGap) {
 			addBrokenEnd(mesh, from);
 		}

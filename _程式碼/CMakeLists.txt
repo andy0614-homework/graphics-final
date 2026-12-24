@@ -39,6 +39,7 @@ add_library(core STATIC
 	src/core/quality.cpp
 	src/core/story.cpp
 	src/core/combat.cpp
+	src/core/jumps.cpp
 )
 target_include_directories(core PUBLIC src)
 target_link_libraries(core PUBLIC glm::glm nlohmann_json::nlohmann_json)

@@ -26,6 +26,9 @@ enum class Sound {
 	Reload,
 	MagIn,
 	Rack,
+	Explosion,
+	Jump,
+	Combo,
 	Count
 };
 

@@ -257,7 +257,39 @@ void testTrackEditing() {
 
 }  // namespace
 
+// Missing a broken rail hurts; pressing in time does not.
+// 沒跳過斷軌會受傷；及時按鍵則成功。
+void testJumps() {
+	core::Track track;
+	track.randomize(7);
+	for (int attempt = 0; attempt < 2; ++attempt) {
+		core::Jumps jumps;
+		jumps.reset(track);
+		int cleared = 0;
+		int missed = 0;
+		int blown = 0;
+		float distance = 0.0f;
+		for (int i = 0; i < 60 * 90; ++i) {
+			distance = std::fmod(distance + 10.0f / 60.0f, track.length());
+			if (attempt == 1) {
+				jumps.press(distance, 10.0f);
+			}
+			const core::JumpResult result = jumps.update(1.0f / 60.0f, distance, 10.0f, track);
+			cleared += result == core::JumpResult::Cleared;
+			missed += result == core::JumpResult::Missed;
+			blown += result == core::JumpResult::Exploded;
+		}
+		expect(blown > 0, "rails get blown up");
+		if (attempt == 0) {
+			expect(missed > 0 && cleared == 0, "no press means a miss");
+		} else {
+			expect(cleared > 0 && missed == 0, "pressing in time clears");
+		}
+	}
+}
+
 int main() {
+	testJumps();
 	testTrackEditing();
 	testCombat();
 	testRandomTrack();

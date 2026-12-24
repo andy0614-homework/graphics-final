@@ -67,6 +67,11 @@ enum class Text {
 	BossArrives,
 	People,
 	BeachAttacked,
+	JumpPrompt,
+	JumpGood,
+	JumpMiss,
+	RailBlown,
+	Combo,
 	Count
 };
 
