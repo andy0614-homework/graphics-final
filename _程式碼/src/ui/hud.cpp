@@ -1,0 +1,245 @@
+// c++17 + dear imgui 1.93.1 + lucide 1.96.0
+// Interface drawing; talks to the core only through handleRequest.
+// 介面繪製；只透過 handleRequest 與 core 溝通。
+#include "ui/hud.h"
+
+#include <imgui.h>
+#include <nlohmann/json.hpp>
+#include <string>
+
+namespace ui {
+namespace {
+
+using Json = nlohmann::json;
+
+// Lucide code points.
+// Lucide 圖示碼位。
+const char* const ICON_PLAY = "\ue13c";
+const char* const ICON_PAUSE = "\ue12e";
+const char* const ICON_RIDE = "\ue506";
+const char* const ICON_CHASE = "\ue1a5";
+const char* const ICON_FREE = "\ue0ba";
+const char* const ICON_TOP = "\ue0df";
+const char* const ICON_ADVANCED = "\ue29a";
+const char* const ICON_LANGUAGE = "\ue0fe";
+
+// Read the game state through the interface.
+// 透過接口讀取遊戲狀態。
+Json readState(core::Game& game) {
+	return Json::parse(game.handleRequest("GET", "/state", "").body);
+}
+
+void sendSettings(core::Game& game, const Json& settings) {
+	game.handleRequest("PUT", "/settings", settings.dump());
+}
+
+// Pill button that grows on hover and shrinks when pressed (no colour change).
+// 膠囊按鈕：滑過放大、按下縮小（不靠變色回饋）。
+bool pillButton(const char* id, const char* icon, const char* label, bool isSelected, float scale) {
+	const std::string text = std::string(icon) + "  " + label;
+	const ImVec2 textSize = ImGui::CalcTextSize(text.c_str());
+	const ImVec2 size(textSize.x + 28.0f * scale, textSize.y + 18.0f * scale);
+	const ImVec2 origin = ImGui::GetCursorScreenPos();
+	const bool isClicked = ImGui::InvisibleButton(id, size);
+
+	float grow = 0.0f;
+	if (ImGui::IsItemHovered()) {
+		grow = 2.0f * scale;
+	}
+	if (ImGui::IsItemActive()) {
+		grow = -2.0f * scale;
+	}
+	ImU32 fill = IM_COL32(44, 30, 72, 225);
+	ImU32 ink = IM_COL32(255, 236, 218, 255);
+	if (isSelected) {
+		fill = IM_COL32(255, 176, 108, 245);
+		ink = IM_COL32(44, 24, 60, 255);
+	}
+
+	ImDrawList* list = ImGui::GetWindowDrawList();
+	const ImVec2 low(origin.x - grow, origin.y - grow);
+	const ImVec2 high(origin.x + size.x + grow, origin.y + size.y + grow);
+	list->AddRectFilled(low, high, fill, (size.y + grow * 2.0f) * 0.5f);
+	list->AddText(
+	    ImVec2(origin.x + (size.x - textSize.x) * 0.5f, origin.y + (size.y - textSize.y) * 0.5f),
+	    ink, text.c_str());
+	return isClicked;
+}
+
+// Fonts: a CJK system font with Lucide merged into it.
+// 字型：系統中文字型再併入 Lucide。
+void loadFonts(const std::filesystem::path& assets, float scale) {
+	ImGuiIO& io = ImGui::GetIO();
+	const std::filesystem::path chinese = "C:/Windows/Fonts/msjh.ttc";
+	const float size = 18.0f * scale;
+	if (std::filesystem::exists(chinese)) {
+		io.Fonts->AddFontFromFileTTF(chinese.u8string().c_str(), size);
+	} else {
+		io.Fonts->AddFontDefault();
+	}
+	ImFontConfig config;
+	config.MergeMode = true;
+	config.GlyphOffset = ImVec2(0.0f, 3.0f * scale);
+	const std::string icons = (assets / "fonts" / "lucide.ttf").u8string();
+	io.Fonts->AddFontFromFileTTF(icons.c_str(), size, &config);
+}
+
+}  // namespace
+
+void Hud::init(const std::filesystem::path& assets, float scale) {
+	uiScale = scale;
+	loadFonts(assets, scale);
+
+	ImGuiStyle& style = ImGui::GetStyle();
+	ImGui::StyleColorsDark();
+	style.WindowRounding = 16.0f;
+	style.FrameRounding = 8.0f;
+	style.WindowPadding = ImVec2(16.0f, 14.0f);
+	style.ItemSpacing = ImVec2(10.0f, 10.0f);
+	style.ScaleAllSizes(scale);
+	style.Colors[ImGuiCol_WindowBg] = ImVec4(0.10f, 0.07f, 0.18f, 0.82f);
+}
+
+void Hud::apply(Action action, core::Game& game, Camera& camera) {
+	if (action == Action::ToggleRun) {
+		const bool isRunning = readState(game).at("running").get<bool>();
+		sendSettings(game, {{"running", !isRunning}});
+	} else if (action == Action::ViewRide) {
+		camera.mode = CameraMode::Ride;
+	} else if (action == Action::ViewChase) {
+		camera.mode = CameraMode::Chase;
+	} else if (action == Action::ViewFree) {
+		camera.mode = CameraMode::Free;
+	} else if (action == Action::ViewTop) {
+		camera.mode = CameraMode::Top;
+	} else if (action == Action::ToggleAdvanced) {
+		isAdvancedOpen = !isAdvancedOpen;
+	} else if (language == Language::Chinese) {
+		language = Language::English;
+	} else {
+		language = Language::Chinese;
+	}
+}
+
+void Hud::drawTitle() const {
+	ImDrawList* list = ImGui::GetForegroundDrawList();
+	const char* title = translate(Text::Title, language);
+	const float size = ImGui::GetFontSize() * 1.6f;
+	const ImVec2 spot(24.0f * uiScale, 20.0f * uiScale);
+	list->AddText(nullptr, size, ImVec2(spot.x + 2.0f, spot.y + 2.0f), IM_COL32(30, 16, 50, 180),
+	              title);
+	list->AddText(nullptr, size, spot, IM_COL32(255, 232, 205, 255), title);
+}
+
+void Hud::drawBar(core::Game& game, Camera& camera) {
+	const ImVec2 screen = ImGui::GetIO().DisplaySize;
+	ImGui::SetNextWindowPos(ImVec2(screen.x * 0.5f, screen.y - 14.0f * uiScale), ImGuiCond_Always,
+	                        ImVec2(0.5f, 1.0f));
+	ImGui::Begin("bar", nullptr,
+	             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground |
+	                 ImGuiWindowFlags_AlwaysAutoResize);
+
+	const bool isRunning = readState(game).at("running").get<bool>();
+	const char* runIcon = ICON_PLAY;
+	Text runText = Text::Play;
+	if (isRunning) {
+		runIcon = ICON_PAUSE;
+		runText = Text::Pause;
+	}
+	if (pillButton("run", runIcon, translate(runText, language), false, uiScale)) {
+		apply(Action::ToggleRun, game, camera);
+	}
+
+	struct ViewButton {
+		const char* id;
+		const char* icon;
+		Text text;
+		CameraMode mode;
+		Action action;
+	};
+	const ViewButton views[4] = {
+	    {"ride", ICON_RIDE, Text::Ride, CameraMode::Ride, Action::ViewRide},
+	    {"chase", ICON_CHASE, Text::Chase, CameraMode::Chase, Action::ViewChase},
+	    {"free", ICON_FREE, Text::Free, CameraMode::Free, Action::ViewFree},
+	    {"top", ICON_TOP, Text::Top, CameraMode::Top, Action::ViewTop},
+	};
+	for (const ViewButton& button : views) {
+		ImGui::SameLine();
+		if (pillButton(button.id, button.icon, translate(button.text, language),
+		               camera.mode == button.mode, uiScale)) {
+			apply(button.action, game, camera);
+		}
+	}
+
+	ImGui::SameLine();
+	if (pillButton("advanced", ICON_ADVANCED, translate(Text::Advanced, language), isAdvancedOpen,
+	               uiScale)) {
+		apply(Action::ToggleAdvanced, game, camera);
+	}
+	ImGui::SameLine();
+	if (pillButton("language", ICON_LANGUAGE, "中 / EN", false, uiScale)) {
+		apply(Action::ToggleLanguage, game, camera);
+	}
+	ImGui::End();
+}
+
+bool Hud::drawAdvanced(core::Game& game) {
+	const ImVec2 screen = ImGui::GetIO().DisplaySize;
+	ImGui::SetNextWindowPos(ImVec2(screen.x - 16.0f * uiScale, 16.0f * uiScale), ImGuiCond_Always,
+	                        ImVec2(1.0f, 0.0f));
+	ImGui::Begin("##advanced", nullptr,
+	             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize);
+
+	const Json state = readState(game);
+	bool isArcLength = state.at("arcLength").get<bool>();
+	bool isBSpline = state.at("bspline").get<bool>();
+	float speed = state.at("speed").get<float>();
+	bool isTrackChanged = false;
+
+	if (ImGui::Checkbox(translate(Text::ArcLength, language), &isArcLength)) {
+		sendSettings(game, {{"arcLength", isArcLength}});
+	}
+	if (ImGui::Checkbox(translate(Text::CurveType, language), &isBSpline)) {
+		sendSettings(game, {{"bspline", isBSpline}});
+		isTrackChanged = true;
+	}
+	ImGui::Checkbox(translate(Text::ControlPoints, language), &isPointsVisible);
+	ImGui::SetNextItemWidth(220.0f * uiScale);
+	if (ImGui::SliderFloat(translate(Text::Speed, language), &speed, 2.0f, 30.0f, "%.0f")) {
+		sendSettings(game, {{"speed", speed}});
+	}
+	ImGui::Text("%s: %.1f", translate(Text::TrackLength, language),
+	            state.at("length").get<float>());
+	bool isAutoQuality = state.at("autoQuality").get<bool>();
+	int quality = state.at("quality").get<int>();
+	if (ImGui::Checkbox(translate(Text::AutoQuality, language), &isAutoQuality)) {
+		sendSettings(game, {{"autoQuality", isAutoQuality}});
+	}
+	ImGui::BeginDisabled(isAutoQuality);
+	ImGui::SetNextItemWidth(220.0f * uiScale);
+	if (ImGui::SliderInt(translate(Text::Quality, language), &quality, 0,
+	                     core::QUALITY_LEVEL_COUNT - 1)) {
+		sendSettings(game, {{"quality", quality}});
+	}
+	ImGui::EndDisabled();
+	ImGui::Text("FPS: %.0f   GPU: %.1f ms", ImGui::GetIO().Framerate,
+	            state.at("gpuMs").get<float>());
+	ImGui::End();
+	return isTrackChanged;
+}
+
+bool Hud::draw(core::Game& game, Camera& camera) {
+	drawTitle();
+	drawBar(game, camera);
+	if (camera.mode == CameraMode::Free) {
+		const ImVec2 spot(24.0f * uiScale, 58.0f * uiScale);
+		ImGui::GetForegroundDrawList()->AddText(spot, IM_COL32(255, 232, 205, 220),
+		                                        translate(Text::OrbitHint, language));
+	}
+	if (!isAdvancedOpen) {
+		return false;
+	}
+	return drawAdvanced(game);
+}
+
+}  // namespace ui

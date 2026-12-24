@@ -1,0 +1,81 @@
+// c++17 + opengl 3.3 (glad 2.0.8) + glm 1.0.3
+// Multi-pass renderer: reflection, refraction, scene, bloom and outline.
+// 多 pass 繪圖：反射、折射、主場景、bloom 與描邊。
+#pragma once
+
+#include "core/game.h"
+#include "render/gpu_timer.h"
+#include "render/mesh.h"
+#include "render/shader.h"
+
+namespace render {
+
+// Camera placement produced by the UI.
+// UI 決定的攝影機位置。
+struct View {
+	glm::vec3 eye;
+	glm::vec3 target;
+	glm::vec3 up;
+	float fieldOfView;
+};
+
+// Off-screen render target.
+// 離屏繪圖目標。
+struct Target {
+	GLuint frame = 0;
+	GLuint color = 0;
+	GLuint depth = 0;
+	int width = 0;
+	int height = 0;
+};
+
+class Renderer {
+public:
+	// Load shaders and build static meshes.
+	// 載入 shader 並建立靜態網格。
+	bool init(const std::filesystem::path& assets, const core::Game& game);
+
+	// Rebuild the rails after the curve changes.
+	// 曲線改變後重建鐵軌。
+	void rebuildTrack(const core::Game& game);
+
+	// Draw one frame into the window.
+	// 把一幀畫到視窗。
+	void draw(const core::Game& game, const View& view, int width, int height, float time,
+	          bool isPointsVisible);
+
+	// GPU time of a recent frame.
+	// 近期某一幀的 GPU 時間。
+	float gpuMilliseconds() const;
+
+private:
+	void resizeTargets(int width, int height, const core::QualitySettings& quality);
+	void drawWorld(const core::Game& game, const glm::mat4& viewProjection, const glm::vec3& eye,
+	               const glm::vec4& clipPlane, float time, bool isPointsVisible);
+	void drawSky(const glm::mat4& viewProjection, const glm::vec3& eye, float time);
+	void drawWater(const glm::mat4& viewProjection, const glm::vec3& eye, float time);
+	void drawPost(int width, int height, int blurPasses);
+
+	Shader sceneShader;
+	Shader skyShader;
+	Shader waterShader;
+	Shader brightShader;
+	Shader blurShader;
+	Shader compositeShader;
+	Mesh scenery;
+	Mesh rails;
+	Mesh headCar;
+	Mesh tailCar;
+	Mesh marker;
+	Mesh water;
+	Mesh details[3];
+	GpuTimer timer;
+	Target reflection;
+	Target refraction;
+	Target main;
+	Target bloomA;
+	Target bloomB;
+	GLuint emptyArray = 0;
+};
+
+}  // namespace render

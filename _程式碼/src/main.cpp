@@ -1,0 +1,323 @@
+// c++17 + opengl 3.3 + glfw 3.5.1 + dear imgui 1.93.1
+// Entry point: window, input and the frame loop.
+// 程式入口：視窗、輸入與主迴圈。
+// Performance check: --run seconds (prints FPS, then quits)
+// 效能檢查：--run 秒數（印出 FPS 後結束）
+// Test options: --shot file.ppm --view 0..3 --time seconds --advanced
+// 測試參數：--shot 檔名.ppm --view 0..3 --time 秒數 --advanced
+#include <glad/gl.h>
+#include <GLFW/glfw3.h>
+
+#include "core/log.h"
+#include "ui/hud.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <fstream>
+#include <imgui.h>
+#include <imgui_impl_glfw.h>
+#include <imgui_impl_opengl3.h>
+#include <string>
+#include <thread>
+#include <vector>
+
+#ifdef _WIN32
+// Ask laptops with two GPUs to use the fast one.
+// 要求雙顯卡筆電使用高效能顯卡。
+extern "C" __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
+extern "C" __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+// 1 ms timer resolution so the frame limiter does not oversleep.
+// 計時器精度設為 1 ms，避免限幀睡過頭。
+extern "C" __declspec(dllimport) unsigned int __stdcall timeBeginPeriod(unsigned int);
+extern "C" __declspec(dllimport) unsigned long __stdcall GetModuleFileNameW(void*, wchar_t*,
+                                                                            unsigned long);
+#endif
+
+namespace {
+
+struct Options {
+	std::string shotPath;
+	float time = 0.0f;
+	int view = -1;
+	int quality = -1;
+	float runSeconds = 0.0f;
+	bool isAdvanced = false;
+};
+
+// Everything the GLFW callbacks need.
+// GLFW 回呼需要的全部物件。
+struct App {
+	core::Game game;
+	ui::Camera camera;
+	ui::Hud hud;
+	render::Renderer renderer;
+};
+
+struct KeyBinding {
+	int key;
+	ui::Action action;
+};
+
+// Physical keys mapped to abstract actions.
+// 實體按鍵對應到抽象動作。
+const KeyBinding KEY_MAP[] = {
+    {GLFW_KEY_SPACE, ui::Action::ToggleRun},  {GLFW_KEY_1, ui::Action::ViewRide},
+    {GLFW_KEY_2, ui::Action::ViewChase},      {GLFW_KEY_3, ui::Action::ViewFree},
+    {GLFW_KEY_4, ui::Action::ViewTop},        {GLFW_KEY_TAB, ui::Action::ToggleAdvanced},
+    {GLFW_KEY_L, ui::Action::ToggleLanguage},
+};
+
+Options parseOptions(int argc, char** argv) {
+	Options options;
+	for (int i = 1; i < argc; ++i) {
+		const std::string name = argv[i];
+		if (name == "--advanced") {
+			options.isAdvanced = true;
+		} else if (name == "--shot" && i + 1 < argc) {
+			options.shotPath = argv[++i];
+		} else if (name == "--time" && i + 1 < argc) {
+			options.time = std::strtof(argv[++i], nullptr);
+		} else if (name == "--run" && i + 1 < argc) {
+			options.runSeconds = std::strtof(argv[++i], nullptr);
+		} else if (name == "--quality" && i + 1 < argc) {
+			options.quality = std::atoi(argv[++i]);
+		} else if (name == "--view" && i + 1 < argc) {
+			options.view = std::atoi(argv[++i]);
+		}
+	}
+	return options;
+}
+
+// Folder that holds the executable and its assets.
+// 執行檔與素材所在資料夾。
+std::filesystem::path executableFolder(const char* argument) {
+#ifdef _WIN32
+	wchar_t buffer[1024] = L"";
+	GetModuleFileNameW(nullptr, buffer, 1024);
+	(void)argument;
+	return std::filesystem::path(buffer).parent_path();
+#else
+	return std::filesystem::absolute(argument).parent_path();
+#endif
+}
+
+void onKey(GLFWwindow* window, int key, int, int action, int) {
+	if (action != GLFW_PRESS || ImGui::GetIO().WantTextInput) {
+		return;
+	}
+	App* app = static_cast<App*>(glfwGetWindowUserPointer(window));
+	for (const KeyBinding& binding : KEY_MAP) {
+		if (binding.key == key) {
+			app->hud.apply(binding.action, app->game, app->camera);
+		}
+	}
+}
+
+void onScroll(GLFWwindow* window, double, double offsetY) {
+	if (ImGui::GetIO().WantCaptureMouse) {
+		return;
+	}
+	static_cast<App*>(glfwGetWindowUserPointer(window))->camera.zoom(static_cast<float>(offsetY));
+}
+
+// Open a window with an OpenGL 3.3 core context.
+// 開啟 OpenGL 3.3 core 視窗。
+GLFWwindow* createWindow() {
+	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+	glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
+	GLFWwindow* window = glfwCreateWindow(1280, 720, "The Last Lighthouse Line", nullptr, nullptr);
+	if (window == nullptr) {
+		LOG_ERROR("cannot create an OpenGL 3.3 window");
+		return nullptr;
+	}
+	glfwMakeContextCurrent(window);
+	// The limiter paces the loop; the compositor prevents tearing in a window.
+	// 由限幀器控制節奏；視窗模式下由合成器避免畫面撕裂。
+	glfwSwapInterval(0);
+	if (gladLoadGL(glfwGetProcAddress) == 0) {
+		LOG_ERROR("cannot load OpenGL functions");
+		return nullptr;
+	}
+	LOG_INFO(std::string("GPU: ") + reinterpret_cast<const char*>(glGetString(GL_RENDERER)));
+	return window;
+}
+
+// Start Dear ImGui; our callbacks are installed first so it can chain them.
+// 啟動 Dear ImGui；先裝自己的回呼，讓它串接。
+void startInterface(GLFWwindow* window, App& app, const std::filesystem::path& assets) {
+	glfwSetWindowUserPointer(window, &app);
+	glfwSetKeyCallback(window, onKey);
+	glfwSetScrollCallback(window, onScroll);
+
+	ImGui::CreateContext();
+	ImGui::GetIO().IniFilename = nullptr;
+	float scale = 1.0f;
+	glfwGetWindowContentScale(window, &scale, nullptr);
+	app.hud.init(assets, scale);
+	ImGui_ImplGlfw_InitForOpenGL(window, true);
+	ImGui_ImplOpenGL3_Init("#version 330 core");
+}
+
+// Save the window content as a PPM image.
+// 把視窗畫面存成 PPM 影像。
+void saveScreenshot(const std::string& path, int width, int height) {
+	std::vector<unsigned char> pixels(static_cast<size_t>(width) * height * 3);
+	glPixelStorei(GL_PACK_ALIGNMENT, 1);
+	glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+	std::ofstream file(std::filesystem::u8path(path), std::ios::binary);
+	file << "P6\n" << width << " " << height << "\n255\n";
+	for (int row = height - 1; row >= 0; --row) {
+		file.write(
+		    reinterpret_cast<const char*>(pixels.data()) + static_cast<size_t>(row) * width * 3,
+		    static_cast<std::streamsize>(width) * 3);
+	}
+}
+
+// Drag on empty space rotates the free view.
+// 在空白處拖曳可旋轉自由視角。
+void handleDrag(ui::Camera& camera) {
+	const ImGuiIO& io = ImGui::GetIO();
+	if (io.WantCaptureMouse || !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+		return;
+	}
+	camera.orbit(-io.MouseDelta.x, io.MouseDelta.y);
+}
+
+// Hold the loop to 60 frames per second on faster screens.
+// 在高更新率螢幕上也把迴圈限制在每秒 60 幀。
+void waitForNextFrame(std::chrono::steady_clock::time_point& deadline) {
+	const auto frame = std::chrono::microseconds(16667);
+	const auto margin = std::chrono::milliseconds(2);
+	if (deadline - std::chrono::steady_clock::now() > margin) {
+		std::this_thread::sleep_until(deadline - margin);
+	}
+	while (std::chrono::steady_clock::now() < deadline) {
+		std::this_thread::yield();
+	}
+	// A late frame restarts the schedule instead of catching up.
+	// 落後時重新排程，不追趕。
+	deadline = std::max(deadline, std::chrono::steady_clock::now() - margin) + frame;
+}
+
+// Update, draw the world, then draw the interface.
+// 更新、畫場景、再畫介面。
+void runFrame(App& app, GLFWwindow* window, float seconds, float time) {
+	ImGui_ImplOpenGL3_NewFrame();
+	ImGui_ImplGlfw_NewFrame();
+	ImGui::NewFrame();
+	handleDrag(app.camera);
+	app.game.update(seconds);
+	if (app.hud.draw(app.game, app.camera)) {
+		app.renderer.rebuildTrack(app.game);
+	}
+	ImGui::Render();
+
+	int width = 0;
+	int height = 0;
+	glfwGetFramebufferSize(window, &width, &height);
+	if (width > 0 && height > 0) {
+		app.renderer.draw(app.game, app.camera.view(app.game), width, height, time,
+		                  app.hud.isPointsVisible);
+	}
+	ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+}
+
+// Log the average frame rate, quality level and GPU time.
+// 記錄平均幀率、畫質等級與 GPU 時間。
+void reportPerformance(App& app, double seconds, int frames) {
+	LOG_INFO("fps " + std::to_string(frames / seconds) + ", " +
+	         app.game.handleRequest("GET", "/state", "").body);
+}
+
+void runLoop(App& app, GLFWwindow* window, const Options& options) {
+	const bool isShot = !options.shotPath.empty();
+	double previous = glfwGetTime();
+	double previousStamp = previous;
+	int frame = 0;
+	auto deadline = std::chrono::steady_clock::now();
+	const double start = previous;
+	int frames = 0;
+	while (!glfwWindowShouldClose(window)) {
+		glfwPollEvents();
+		const double now = glfwGetTime();
+		float seconds = std::min(static_cast<float>(now - previous), 0.05f);
+		float time = static_cast<float>(now);
+		previous = now;
+		if (isShot) {
+			seconds = 0.0f;
+			time = options.time;
+		}
+		if (!isShot) {
+			app.game.addFrameTiming(app.renderer.gpuMilliseconds(),
+			                        static_cast<float>(now - previousStamp) * 1000.0f);
+		}
+		previousStamp = now;
+		runFrame(app, window, seconds, time);
+
+		// A few frames let the interface settle before the capture.
+		// 先跑幾幀讓介面排版穩定再截圖。
+		if (isShot && ++frame == 5) {
+			int width = 0;
+			int height = 0;
+			glfwGetFramebufferSize(window, &width, &height);
+			saveScreenshot(options.shotPath, width, height);
+			return;
+		}
+		glfwSwapBuffers(window);
+		waitForNextFrame(deadline);
+		++frames;
+		if (options.runSeconds > 0.0f && glfwGetTime() - start >= options.runSeconds) {
+			reportPerformance(app, glfwGetTime() - start, frames);
+			return;
+		}
+	}
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+	const Options options = parseOptions(argc, argv);
+#ifdef _WIN32
+	timeBeginPeriod(1);
+#endif
+	if (!glfwInit()) {
+		LOG_ERROR("cannot start GLFW");
+		return 1;
+	}
+	GLFWwindow* window = createWindow();
+	if (window == nullptr) {
+		glfwTerminate();
+		return 1;
+	}
+
+	static App app;
+	const std::filesystem::path assets = executableFolder(argv[0]) / "assets";
+	startInterface(window, app, assets);
+	if (!app.renderer.init(assets, app.game)) {
+		LOG_ERROR("cannot load shaders from " + assets.u8string());
+		glfwTerminate();
+		return 1;
+	}
+	app.game.update(options.time);
+	app.hud.isAdvancedOpen = options.isAdvanced;
+	app.hud.isPointsVisible = options.isAdvanced;
+	if (options.view >= 0 && options.view <= 3) {
+		app.camera.mode = static_cast<ui::CameraMode>(options.view);
+	}
+	if (options.quality >= 0) {
+		const std::string level = std::to_string(options.quality);
+		app.game.handleRequest("PUT", "/settings",
+		                       "{\"autoQuality\":false,\"quality\":" + level + "}");
+	}
+	runLoop(app, window, options);
+
+	ImGui_ImplOpenGL3_Shutdown();
+	ImGui_ImplGlfw_Shutdown();
+	ImGui::DestroyContext();
+	glfwDestroyWindow(window);
+	glfwTerminate();
+	return 0;
+}

@@ -1,0 +1,52 @@
+// c++17 + dear imgui 1.93.1
+// On-screen interface: game bar and the advanced panel.
+// 畫面介面：遊戲控制列與進階面板。
+#pragma once
+
+#include "core/game.h"
+#include "ui/camera.h"
+#include "ui/i18n.h"
+
+#include <filesystem>
+
+namespace ui {
+
+// What the player can ask for, independent of the key or button.
+// 玩家可下的動作，與按鍵、按鈕脫鉤。
+enum class Action {
+	ToggleRun,
+	ViewRide,
+	ViewChase,
+	ViewFree,
+	ViewTop,
+	ToggleAdvanced,
+	ToggleLanguage
+};
+
+class Hud {
+public:
+	Language language = Language::Chinese;
+	bool isAdvancedOpen = false;
+	bool isPointsVisible = false;
+
+	// Load fonts and apply the dusk style.
+	// 載入字型並套用暮光樣式。
+	void init(const std::filesystem::path& assets, float scale);
+
+	// Carry out one action.
+	// 執行一個動作。
+	void apply(Action action, core::Game& game, Camera& camera);
+
+	// Build the interface; true when the track must be rebuilt.
+	// 建立介面；需要重建軌道時回傳 true。
+	bool draw(core::Game& game, Camera& camera);
+
+private:
+	void drawTitle() const;
+	void drawBar(core::Game& game, Camera& camera);
+	bool drawAdvanced(core::Game& game);
+
+	float uiScale = 1.0f;
+};
+
+}  // namespace ui

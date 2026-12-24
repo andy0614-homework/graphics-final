@@ -1,0 +1,280 @@
+// c++17 + glm 1.0.3
+// Procedural low-poly scene content.
+// 程式生成的低多邊形場景。
+#include "render/scene.h"
+
+#include <cmath>
+#include <glm/gtc/constants.hpp>
+
+namespace render {
+namespace {
+
+constexpr float SEA_FLOOR = -9.0f;
+
+const glm::vec4 SAND(0.96f, 0.74f, 0.50f, 0.0f);
+const glm::vec4 GRASS(0.30f, 0.62f, 0.45f, 0.0f);
+const glm::vec4 ROCK(0.45f, 0.38f, 0.52f, 0.0f);
+const glm::vec4 WOOD(0.50f, 0.28f, 0.26f, 0.0f);
+const glm::vec4 LEAF(0.16f, 0.46f, 0.42f, 0.0f);
+const glm::vec4 WHITE(0.95f, 0.90f, 0.86f, 0.0f);
+const glm::vec4 RED(0.90f, 0.24f, 0.26f, 0.0f);
+const glm::vec4 DARK(0.18f, 0.14f, 0.26f, 0.0f);
+const glm::vec4 LAMP(1.00f, 0.72f, 0.30f, 1.0f);
+
+// Repeatable pseudo-random number in [0, 1).
+// 可重現的偽亂數，介於 [0, 1)。
+float noise(float seed) {
+	const float value = std::sin(seed * 127.1f) * 43758.5453f;
+	return value - std::floor(value);
+}
+
+// Point on an island ring with a jagged radius.
+// 島嶼環上半徑不規則的點。
+glm::vec3 ringPoint(const glm::vec3& center, float radius, float height, int index, int sides) {
+	const int wrapped = index % sides;
+	const float angle = glm::two_pi<float>() * wrapped / sides;
+	const float jitter = 0.82f + 0.36f * noise(center.x + center.z + wrapped * 3.7f);
+	return glm::vec3(center.x + std::cos(angle) * radius * jitter, height,
+	                 center.z + std::sin(angle) * radius * jitter);
+}
+
+// Stacked rings: sea floor, shore, beach and grass top.
+// 疊環：海床、水線、沙灘與草地頂。
+void addIsland(Mesh& mesh, const glm::vec3& center, float radius, float peak) {
+	const int sides = 14;
+	const float radii[4] = {radius * 1.7f, radius, radius * 0.72f, radius * 0.45f};
+	const float heights[4] = {SEA_FLOOR, -0.3f, 1.0f, peak};
+	const glm::vec4 colors[3] = {ROCK, SAND, GRASS};
+
+	for (int ring = 0; ring < 3; ++ring) {
+		for (int i = 0; i < sides; ++i) {
+			const glm::vec3 a = ringPoint(center, radii[ring], heights[ring], i, sides);
+			const glm::vec3 b = ringPoint(center, radii[ring], heights[ring], i + 1, sides);
+			const glm::vec3 c = ringPoint(center, radii[ring + 1], heights[ring + 1], i + 1, sides);
+			const glm::vec3 d = ringPoint(center, radii[ring + 1], heights[ring + 1], i, sides);
+			mesh.addQuad(b, a, d, c, colors[ring]);
+		}
+	}
+	const glm::vec3 summit(center.x, peak + radius * 0.06f, center.z);
+	for (int i = 0; i < sides; ++i) {
+		mesh.addTriangle(ringPoint(center, radii[3], peak, i + 1, sides),
+		                 ringPoint(center, radii[3], peak, i, sides), summit, GRASS);
+	}
+}
+
+// Trunk with three stacked cones.
+// 樹幹加三層圓錐。
+void addTree(Mesh& mesh, const glm::vec3& base, float size) {
+	mesh.addFrustum(base, 0.28f * size, 0.2f * size, 1.2f * size, 6, WOOD);
+	for (int i = 0; i < 3; ++i) {
+		const glm::vec3 tier = base + glm::vec3(0.0f, (0.9f + 0.85f * i) * size, 0.0f);
+		mesh.addFrustum(tier, (1.5f - 0.35f * i) * size, 0.0f, 1.6f * size, 7, LEAF);
+	}
+}
+
+// Striped tower with a gallery, lantern and roof.
+// 條紋塔身、迴廊、燈室與屋頂。
+void addLighthouse(Mesh& mesh, const glm::vec3& base) {
+	const float stripe = 3.6f;
+	for (int i = 0; i < 6; ++i) {
+		glm::vec4 color = WHITE;
+		if (i % 2 == 1) {
+			color = RED;
+		}
+		const glm::vec3 level = base + glm::vec3(0.0f, stripe * i, 0.0f);
+		mesh.addFrustum(level, 3.6f - 0.3f * i, 3.3f - 0.3f * i, stripe, 12, color);
+	}
+	const glm::vec3 top = base + glm::vec3(0.0f, stripe * 6.0f, 0.0f);
+	mesh.addFrustum(top, 2.7f, 2.7f, 0.5f, 12, DARK);
+	// The lantern is dim until the story lights it.
+	// 燈室在劇情點亮前只有微光。
+	mesh.addFrustum(top + glm::vec3(0.0f, 0.5f, 0.0f), 1.5f, 1.5f, 2.2f, 8,
+	                glm::vec4(1.0f, 0.82f, 0.45f, 0.55f));
+	mesh.addFrustum(top + glm::vec3(0.0f, 2.7f, 0.0f), 2.2f, 0.0f, 2.0f, 12, RED);
+}
+
+// Street lamp that the player will light later.
+// 之後由玩家點亮的路燈。
+void addLamp(Mesh& mesh, const glm::vec3& base) {
+	mesh.addBeam(base, base + glm::vec3(0.0f, 3.4f, 0.0f), 0.25f, DARK);
+	mesh.addBlock(base + glm::vec3(0.0f, 3.75f, 0.0f), glm::vec3(0.75f), LAMP);
+	mesh.addFrustum(base + glm::vec3(0.0f, 4.1f, 0.0f), 0.75f, 0.0f, 0.55f, 4, DARK);
+}
+
+// Small house with glowing windows.
+// 窗戶發光的小屋。
+void addHouse(Mesh& mesh, const glm::vec3& base) {
+	mesh.addBlock(base + glm::vec3(0.0f, 1.2f, 0.0f), glm::vec3(3.2f, 2.4f, 2.6f), WHITE);
+	mesh.addFrustum(base + glm::vec3(0.0f, 2.4f, 0.0f), 2.9f, 0.0f, 1.8f, 4, RED);
+	for (float x : {-0.8f, 0.8f}) {
+		mesh.addBlock(base + glm::vec3(x, 1.3f, 1.32f), glm::vec3(0.6f, 0.7f, 0.08f), LAMP);
+		mesh.addBlock(base + glm::vec3(x, 1.3f, -1.32f), glm::vec3(0.6f, 0.7f, 0.08f), LAMP);
+	}
+}
+
+// Trees, a house and a lamp on one island.
+// 一座島上的樹、屋子與路燈。
+void decorateIsland(Mesh& mesh, const glm::vec3& center, float radius, float peak) {
+	addHouse(mesh, glm::vec3(center.x, peak, center.z));
+	addLamp(mesh, glm::vec3(center.x + radius * 0.3f, peak - 0.1f, center.z + radius * 0.2f));
+	for (int i = 0; i < 6; ++i) {
+		const float angle = i * 1.15f + center.x;
+		const float distance = radius * (0.22f + 0.2f * noise(center.z + i));
+		const glm::vec3 spot(center.x + std::cos(angle) * distance, peak - 0.2f,
+		                     center.z + std::sin(angle) * distance);
+		if (glm::length(spot - glm::vec3(center.x, peak - 0.2f, center.z)) > 3.0f) {
+			addTree(mesh, spot, 0.8f + 0.7f * noise(angle));
+		}
+	}
+}
+
+// Two rails and, at intervals, ties and a pillar.
+// 兩條鐵軌，間隔放枕木與支柱。
+void addTrackPiece(Mesh& mesh, const core::Frame& from, const core::Frame& to, int index) {
+	const glm::vec4 rail(0.96f, 0.52f, 0.34f, 0.12f);
+	for (float side : {-0.75f, 0.75f}) {
+		mesh.addBeam(from.position + from.right * side, to.position + to.right * side, 0.24f, rail);
+	}
+	const glm::vec3 spine = from.up * -0.45f;
+	mesh.addBeam(from.position + spine, to.position + to.up * -0.45f, 0.4f, DARK);
+	const glm::mat3 tie(from.right * 1.05f, from.up * 0.08f, from.forward * 0.18f);
+	mesh.addBox(from.position + from.up * -0.18f, tie, WOOD);
+
+	if (index % 4 == 0) {
+		const glm::vec3 top = from.position + spine;
+		mesh.addBeam(glm::vec3(top.x, SEA_FLOOR, top.z), top, 0.5f, WHITE);
+	}
+}
+
+// Open car body: floor, low side walls, front and back boards.
+// 開放式車身：底板、矮側板、前後擋板。
+void addTub(Mesh& mesh, const glm::vec4& body) {
+	mesh.addBlock({0.0f, 0.55f, 0.0f}, {1.9f, 0.25f, 3.5f}, DARK);
+	for (float x : {-0.9f, 0.9f}) {
+		mesh.addBlock({x, 0.9f, 0.0f}, {0.2f, 0.6f, 3.6f}, body);
+		mesh.addBlock({x, 1.24f, 0.0f}, {0.24f, 0.1f, 3.64f}, WHITE);
+	}
+	mesh.addBlock({0.0f, 0.9f, 1.7f}, {1.7f, 0.6f, 0.2f}, body);
+	mesh.addBlock({0.0f, 1.05f, -1.7f}, {1.7f, 0.9f, 0.2f}, body);
+	mesh.addBlock({0.0f, 1.0f, -0.9f}, {1.5f, 0.8f, 0.18f}, WOOD);
+}
+
+// Sitting passenger: torso, head and raised arms.
+// 坐著的乘客：身體、頭與舉起的雙手。
+void addRider(Mesh& mesh, const glm::vec3& seat, const glm::vec4& shirt) {
+	const glm::vec4 skin(1.0f, 0.74f, 0.58f, 0.0f);
+	mesh.addFrustum(seat, 0.34f, 0.22f, 0.75f, 7, shirt);
+	mesh.addFrustum(seat + glm::vec3(0.0f, 0.78f, 0.0f), 0.16f, 0.27f, 0.24f, 8, skin);
+	mesh.addFrustum(seat + glm::vec3(0.0f, 1.02f, 0.0f), 0.27f, 0.08f, 0.26f, 8, DARK);
+	for (float side : {-1.0f, 1.0f}) {
+		const glm::vec3 shoulder = seat + glm::vec3(0.24f * side, 0.62f, 0.0f);
+		mesh.addBeam(shoulder, shoulder + glm::vec3(0.18f * side, 0.55f, 0.15f), 0.13f, skin);
+	}
+}
+
+// Sloped nose with a glowing headlamp.
+// 斜面車鼻與發光車燈。
+void addNose(Mesh& mesh, const glm::vec4& body) {
+	const glm::vec3 lowLeft(-1.0f, 0.45f, 1.8f);
+	const glm::vec3 lowRight(1.0f, 0.45f, 1.8f);
+	const glm::vec3 highLeft(-1.0f, 1.2f, 1.8f);
+	const glm::vec3 highRight(1.0f, 1.2f, 1.8f);
+	const glm::vec3 tip(0.0f, 0.65f, 3.0f);
+	mesh.addTriangle(highLeft, tip, highRight, body);
+	mesh.addTriangle(lowLeft, tip, highLeft, body);
+	mesh.addTriangle(highRight, tip, lowRight, body);
+	mesh.addTriangle(lowRight, tip, lowLeft, body);
+	mesh.addBlock({0.0f, 0.5f, 2.85f}, {0.3f, 0.22f, 0.2f}, LAMP);
+}
+
+// Mountain with a jagged foot and two side peaks.
+// 山腳不規則、帶兩個側峰的山。
+void addMountain(Mesh& mesh, const glm::vec3& spot, float width, float height, float seed) {
+	const int sides = 11;
+	const glm::vec3 summit = spot + glm::vec3(0.0f, height, 0.0f);
+	for (int i = 0; i < sides; ++i) {
+		const glm::vec3 a = ringPoint(spot, width, spot.y, i, sides);
+		const glm::vec3 b = ringPoint(spot, width, spot.y, i + 1, sides);
+		const glm::vec3 c = ringPoint(spot, width * 0.45f, height * 0.4f, i + 1, sides);
+		const glm::vec3 d = ringPoint(spot, width * 0.45f, height * 0.4f, i, sides);
+		mesh.addQuad(b, a, d, c, ROCK);
+		mesh.addTriangle(c, d, summit, ROCK);
+	}
+	for (float side : {-1.0f, 1.0f}) {
+		const glm::vec3 foot =
+		    spot + glm::vec3(width * 0.55f * side, 0.0f, width * 0.3f * noise(seed + side));
+		mesh.addFrustum(foot, width * 0.5f, 0.0f, height * (0.4f + 0.25f * noise(seed * side)), 6,
+		                ROCK);
+	}
+}
+
+}  // namespace
+
+void buildScenery(Mesh& mesh) {
+	const float far = 420.0f;
+	mesh.addQuad({-far, SEA_FLOOR, far}, {far, SEA_FLOOR, far}, {far, SEA_FLOOR, -far},
+	             {-far, SEA_FLOOR, -far}, glm::vec4(0.62f, 0.55f, 0.50f, 0.0f));
+
+	// Rocks scattered on the floor, seen through the water.
+	// 海床上的石頭，可透過水面看到。
+	for (int i = 0; i < 160; ++i) {
+		const glm::vec3 spot(noise(i + 0.1f) * 180.0f - 90.0f, SEA_FLOOR,
+		                     noise(i + 0.7f) * 180.0f - 90.0f);
+		mesh.addFrustum(spot, 1.0f + noise(i + 2.0f) * 2.4f, 0.0f, 1.0f + noise(i + 3.0f) * 3.0f, 5,
+		                ROCK);
+	}
+
+	const glm::vec3 village[4] = {
+	    {6.0f, 0.0f, 12.0f}, {-24.0f, 0.0f, 14.0f}, {26.0f, 0.0f, 16.0f}, {-62.0f, 0.0f, -34.0f}};
+	const float radius[4] = {13.0f, 9.0f, 9.5f, 12.0f};
+	for (int i = 0; i < 4; ++i) {
+		const float peak = 2.0f + radius[i] * 0.08f;
+		addIsland(mesh, village[i], radius[i], peak);
+		decorateIsland(mesh, village[i], radius[i], peak);
+	}
+
+	const glm::vec3 cape(-4.0f, 0.0f, -34.0f);
+	addIsland(mesh, cape, 13.0f, 3.0f);
+	addLighthouse(mesh, glm::vec3(cape.x, 3.0f, cape.z));
+
+	// Distant mountains along the horizon.
+	// 地平線上的遠山。
+	for (int i = 0; i < 22; ++i) {
+		const float angle = i * 0.29f + noise(i + 5.0f) * 0.2f;
+		const float distance = 230.0f + noise(i + 9.0f) * 80.0f;
+		const glm::vec3 spot(std::cos(angle) * distance, -2.0f, std::sin(angle) * distance);
+		addMountain(mesh, spot, 30.0f + noise(i + 1.0f) * 22.0f, 14.0f + noise(i + 4.0f) * 24.0f,
+		            i + 1.0f);
+	}
+}
+
+void buildTrack(Mesh& mesh, const core::Track& track) {
+	const float spacing = 1.2f;
+	const int pieces = static_cast<int>(track.length() / spacing);
+	const float step = track.length() / pieces;
+	for (int i = 0; i < pieces; ++i) {
+		const core::Frame from = track.frameAt(track.parameterAt(step * i));
+		const core::Frame to = track.frameAt(track.parameterAt(step * (i + 1)));
+		addTrackPiece(mesh, from, to, i);
+	}
+}
+
+void buildCar(Mesh& mesh, bool isHead) {
+	glm::vec4 body(0.18f, 0.62f, 0.74f, 0.0f);
+	if (isHead) {
+		body = RED;
+	}
+	addTub(mesh, body);
+	addRider(mesh, glm::vec3(-0.45f, 0.6f, -0.45f), glm::vec4(0.98f, 0.78f, 0.28f, 0.0f));
+	addRider(mesh, glm::vec3(0.45f, 0.6f, -0.45f), glm::vec4(0.56f, 0.44f, 0.86f, 0.0f));
+	for (float x : {-0.85f, 0.85f}) {
+		for (float z : {-1.2f, 1.2f}) {
+			mesh.addBlock({x, 0.3f, z}, {0.28f, 0.55f, 0.55f}, DARK);
+		}
+	}
+	if (isHead) {
+		addNose(mesh, body);
+	}
+}
+
+}  // namespace render

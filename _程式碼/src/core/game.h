@@ -1,0 +1,60 @@
+// c++17 + glm 1.0.3 + nlohmann/json 3.12.0
+// Game state and the REST-like interface used by the UI.
+// 遊戲狀態，以及 UI 使用的仿 REST 接口。
+#pragma once
+
+#include "core/quality.h"
+#include "core/track.h"
+
+#include <string>
+
+namespace core {
+
+// Reply of one request: HTTP-like code and a JSON body.
+// 一次請求的回覆：類 HTTP 狀態碼與 JSON 內容。
+struct Response {
+	int code;
+	std::string body;
+};
+
+class Game {
+public:
+	// Advance the train by one frame.
+	// 讓列車前進一幀。
+	void update(float seconds);
+
+	// Single entry point for every command from the UI.
+	// UI 所有指令的唯一入口。
+	Response handleRequest(const std::string& method, const std::string& path,
+	                       const std::string& body);
+
+	// Typed access for per-frame drawing.
+	// 每幀繪圖用的型別化讀取。
+	const Track& track() const;
+
+	// What the current quality level switches on.
+	// 目前畫質等級開啟的內容。
+	QualitySettings quality() const;
+
+	// Report the cost of the last frame to the quality governor.
+	// 把上一幀的花費回報給畫質調節器。
+	void addFrameTiming(float gpuMilliseconds, float frameMilliseconds);
+
+	// Frame of a point some distance behind the train head.
+	// 車頭往後某距離處的座標框。
+	Frame trainFrame(float offsetBehind) const;
+
+private:
+	Response stateResponse() const;
+	Response applySettings(const std::string& body);
+
+	Track coaster;
+	QualityGovernor governor;
+	float distance = 0.0f;
+	float parameter = 0.0f;
+	float speed = 11.0f;
+	bool isRunning = true;
+	bool isArcLength = true;
+};
+
+}  // namespace core

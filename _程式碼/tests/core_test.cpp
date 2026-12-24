@@ -1,0 +1,89 @@
+// c++17 + glm 1.0.3
+// Checks of the curve maths: C1 joints, constant speed and the request interface.
+// 曲線數學檢查：C1 接點、等速與請求接口。
+#include "core/game.h"
+
+#include <cmath>
+#include <cstdio>
+
+namespace {
+
+int failures = 0;
+
+// Report one failed expectation.
+// 回報一個未通過的檢查。
+void expect(bool isTrue, const char* what) {
+	if (!isTrue) {
+		std::printf("FAIL: %s\n", what);
+		++failures;
+	}
+}
+
+// Tangent just before and after every control point must agree.
+// 每個控制點前後的切線必須一致。
+void testContinuity(core::SplineType type) {
+	core::Track track;
+	track.setType(type);
+	const int count = static_cast<int>(track.points().size());
+	for (int i = 0; i < count; ++i) {
+		const float u = static_cast<float>(i);
+		const glm::vec3 before = track.frameAt(u - 0.0005f).forward;
+		const glm::vec3 after = track.frameAt(u + 0.0005f).forward;
+		expect(glm::dot(before, after) > 0.999f, "tangent continuity at a control point");
+	}
+}
+
+// Equal distances must give equal spacing along the curve.
+// 相同距離應得到相同的實際間隔。
+void testArcLength() {
+	const core::Track track;
+	const float step = 2.0f;
+	for (float distance = 0.0f; distance < track.length(); distance += step) {
+		const glm::vec3 from = track.frameAt(track.parameterAt(distance)).position;
+		const glm::vec3 to = track.frameAt(track.parameterAt(distance + step)).position;
+		expect(std::abs(glm::length(to - from) - step) < 0.1f, "arc-length spacing");
+	}
+}
+
+void testRequests() {
+	core::Game game;
+	expect(game.handleRequest("GET", "/state", "").code == 200, "state");
+	expect(game.handleRequest("PUT", "/settings", "{\"speed\":5}").code == 200, "settings");
+	expect(game.handleRequest("PUT", "/settings", "not json").code == 400, "bad body");
+	expect(game.handleRequest("GET", "/none", "").code == 404, "unknown path");
+}
+
+// Slow frames lower the level; a calm GPU raises it again.
+// 慢幀會降級；GPU 輕鬆時再升級。
+void testQuality() {
+	core::QualityGovernor governor;
+	for (int i = 0; i < 400; ++i) {
+		governor.addSample(25.0f, 30.0f);
+	}
+	expect(governor.level() == 0, "slow frames reach the lowest level");
+	for (int i = 0; i < 3000; ++i) {
+		governor.addSample(3.0f, 16.7f);
+	}
+	expect(governor.level() == core::QUALITY_LEVEL_COUNT - 1, "a fast GPU reaches the top level");
+	governor.setAuto(false);
+	governor.setLevel(1);
+	for (int i = 0; i < 600; ++i) {
+		governor.addSample(30.0f, 40.0f);
+	}
+	expect(governor.level() == 1, "manual level is kept");
+}
+
+}  // namespace
+
+int main() {
+	testQuality();
+	testContinuity(core::SplineType::CatmullRom);
+	testContinuity(core::SplineType::BSpline);
+	testArcLength();
+	testRequests();
+	std::printf("failures: %d\n", failures);
+	if (failures > 0) {
+		return 1;
+	}
+	return 0;
+}

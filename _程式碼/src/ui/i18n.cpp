@@ -1,0 +1,43 @@
+// c++17
+// String table; the order must match the Text enum.
+// 字串表；順序需與 Text 列舉一致。
+#include "ui/i18n.h"
+
+namespace ui {
+namespace {
+
+struct Entry {
+	const char* chinese;
+	const char* english;
+};
+
+const Entry ENTRIES[static_cast<int>(Text::Count)] = {
+    {"最後一班燈塔列車", "The Last Lighthouse Line"},
+    {"出發", "Run"},
+    {"暫停", "Pause"},
+    {"車頭視角", "Ride"},
+    {"跟車視角", "Chase"},
+    {"自由視角", "Free"},
+    {"俯視", "Top"},
+    {"進階", "Advanced"},
+    {"弧長參數化", "Arc-length"},
+    {"C2 B-spline（關閉為 C1 Catmull-Rom）", "C2 B-spline (off: C1 Catmull-Rom)"},
+    {"速度", "Speed"},
+    {"顯示控制點", "Show control points"},
+    {"軌道長度", "Track length"},
+    {"自由視角：拖曳旋轉，滾輪縮放", "Free view: drag to rotate, wheel to zoom"},
+    {"自動畫質（目標 60 FPS）", "Auto quality (60 FPS target)"},
+    {"畫質等級", "Quality level"},
+};
+
+}  // namespace
+
+const char* translate(Text key, Language language) {
+	const Entry& entry = ENTRIES[static_cast<int>(key)];
+	if (language == Language::Chinese) {
+		return entry.chinese;
+	}
+	return entry.english;
+}
+
+}  // namespace ui
