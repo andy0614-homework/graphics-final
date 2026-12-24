@@ -3,6 +3,8 @@
 // 含打字機效果的對話繪製。
 #include "ui/dialog.h"
 
+#include "ui/theme.h"
+
 #include <algorithm>
 #include <imgui.h>
 #include <nlohmann/json.hpp>
@@ -67,24 +69,23 @@ void drawPanel(const std::string& portrait, const std::string& speaker, const st
 	const ImVec2 high(low.x + width, low.y + height);
 	const float fontSize = ImGui::GetFontSize();
 
-	list->AddRectFilled(low, high, IM_COL32(32, 20, 56, 232), 18.0f * scale);
-	list->AddRect(low, high, IM_COL32(255, 190, 130, 255), 18.0f * scale, 2.5f * scale);
+	drawFrame(list, low, high, scale);
 
 	const ImVec2 face(low.x + 74.0f * scale, low.y + height * 0.5f);
-	list->AddCircleFilled(face, 46.0f * scale, IM_COL32(255, 176, 108, 255));
-	drawCentred(list, face, fontSize * 2.4f, IM_COL32(44, 24, 60, 255), portraitIcon(portrait));
+	list->AddCircleFilled(face, 46.0f * scale, theme().accent);
+	drawCentred(list, face, fontSize * 2.4f, theme().accentInk, portraitIcon(portrait));
 
 	const ImVec2 nameSize = ImGui::CalcTextSize(speaker.c_str());
 	const ImVec2 tagLow(low.x + 140.0f * scale, low.y - 16.0f * scale);
 	const ImVec2 tagHigh(tagLow.x + nameSize.x + 32.0f * scale,
 	                     tagLow.y + nameSize.y + 12.0f * scale);
-	list->AddRectFilled(tagLow, tagHigh, IM_COL32(255, 176, 108, 255), 12.0f * scale);
-	list->AddText(ImVec2(tagLow.x + 16.0f * scale, tagLow.y + 6.0f * scale),
-	              IM_COL32(44, 24, 60, 255), speaker.c_str());
+	list->AddRectFilled(tagLow, tagHigh, theme().accent, theme().rounding * scale);
+	list->AddText(ImVec2(tagLow.x + 16.0f * scale, tagLow.y + 6.0f * scale), theme().accentInk,
+	              speaker.c_str());
 
 	list->AddText(ImGui::GetFont(), fontSize * 1.2f,
-	              ImVec2(low.x + 144.0f * scale, low.y + 36.0f * scale),
-	              IM_COL32(255, 238, 222, 255), text.c_str(), nullptr, width - 180.0f * scale);
+	              ImVec2(low.x + 144.0f * scale, low.y + 36.0f * scale), theme().ink, text.c_str(),
+	              nullptr, width - 180.0f * scale);
 	if (!isDone) {
 		return;
 	}
@@ -94,7 +95,7 @@ void drawPanel(const std::string& portrait, const std::string& speaker, const st
 	const float bob = static_cast<float>(ImGui::GetTime() * 2.0);
 	const float offset = 3.0f * scale * (bob - static_cast<int>(bob));
 	drawCentred(list, ImVec2(high.x - 30.0f * scale, high.y - 26.0f * scale + offset),
-	            fontSize * 1.4f, IM_COL32(255, 190, 130, 255), ICON_MORE);
+	            fontSize * 1.4f, theme().accent, ICON_MORE);
 }
 
 // Lamp counter under the title.
@@ -108,10 +109,10 @@ void drawCounter(const Json& story, Language language, float scale) {
 		key = "zh";
 	}
 	const std::string goal = story.at("goal").at(key).get<std::string>();
-	ImGui::GetForegroundDrawList()->AddText(ImVec2(24.0f * scale, 84.0f * scale),
-	                                        IM_COL32(255, 238, 222, 230), goal.c_str());
-	ImGui::GetForegroundDrawList()->AddText(ImVec2(24.0f * scale, 60.0f * scale),
-	                                        IM_COL32(255, 222, 160, 255), label.c_str());
+	ImGui::GetForegroundDrawList()->AddText(ImVec2(24.0f * scale, 84.0f * scale), theme().ink,
+	                                        goal.c_str());
+	ImGui::GetForegroundDrawList()->AddText(ImVec2(24.0f * scale, 60.0f * scale), theme().ink,
+	                                        label.c_str());
 }
 
 // "Press E" bubble while a lamp is in reach.
@@ -129,9 +130,8 @@ void drawPrompt(Language language, float scale) {
 	                  extent.y * 0.5f + 12.0f * scale + grow);
 
 	list->AddRectFilled(ImVec2(center.x - half.x, center.y - half.y),
-	                    ImVec2(center.x + half.x, center.y + half.y), IM_COL32(255, 176, 108, 245),
-	                    half.y);
-	drawCentred(list, center, fontSize, IM_COL32(44, 24, 60, 255), label.c_str());
+	                    ImVec2(center.x + half.x, center.y + half.y), theme().accent, half.y);
+	drawCentred(list, center, fontSize, theme().accentInk, label.c_str());
 }
 
 Json readStory(core::Game& game) {

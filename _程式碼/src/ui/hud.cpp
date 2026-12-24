@@ -3,6 +3,8 @@
 // 介面繪製；只透過 handleRequest 與 core 溝通。
 #include "ui/hud.h"
 
+#include "ui/theme.h"
+
 #include <imgui.h>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -50,17 +52,17 @@ bool pillButton(const char* id, const char* icon, const char* label, bool isSele
 	if (ImGui::IsItemActive()) {
 		grow = -2.0f * scale;
 	}
-	ImU32 fill = IM_COL32(44, 30, 72, 225);
-	ImU32 ink = IM_COL32(255, 236, 218, 255);
+	ImU32 fill = theme().panel;
+	ImU32 ink = theme().ink;
 	if (isSelected) {
-		fill = IM_COL32(255, 176, 108, 245);
-		ink = IM_COL32(44, 24, 60, 255);
+		fill = theme().accent;
+		ink = theme().accentInk;
 	}
 
 	ImDrawList* list = ImGui::GetWindowDrawList();
 	const ImVec2 low(origin.x - grow, origin.y - grow);
 	const ImVec2 high(origin.x + size.x + grow, origin.y + size.y + grow);
-	list->AddRectFilled(low, high, fill, (size.y + grow * 2.0f) * 0.5f);
+	list->AddRectFilled(low, high, fill, theme().rounding * scale);
 	list->AddText(
 	    ImVec2(origin.x + (size.x - textSize.x) * 0.5f, origin.y + (size.y - textSize.y) * 0.5f),
 	    ink, text.c_str());
@@ -132,9 +134,9 @@ void Hud::drawTitle() const {
 	const char* title = translate(Text::Title, language);
 	const float size = ImGui::GetFontSize() * 1.6f;
 	const ImVec2 spot(24.0f * uiScale, 20.0f * uiScale);
-	list->AddText(nullptr, size, ImVec2(spot.x + 2.0f, spot.y + 2.0f), IM_COL32(30, 16, 50, 180),
+	list->AddText(nullptr, size, ImVec2(spot.x + 2.0f, spot.y + 2.0f), IM_COL32(0, 0, 0, 40),
 	              title);
-	list->AddText(nullptr, size, spot, IM_COL32(255, 232, 205, 255), title);
+	list->AddText(nullptr, size, spot, theme().ink, title);
 }
 
 void Hud::drawBar(core::Game& game, Camera& camera) {
@@ -245,11 +247,11 @@ bool Hud::drawAdvanced(core::Game& game) {
 }
 
 bool Hud::draw(core::Game& game, Camera& camera) {
+	setTheme(static_cast<int>(game.renderStyle()));
 	// Dark card behind the top-left text so every style stays readable.
 	// 左上文字墊深色底，任何風格都看得清楚。
-	ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(12.0f * uiScale, 10.0f * uiScale),
-	                                              ImVec2(300.0f * uiScale, 110.0f * uiScale),
-	                                              IM_COL32(32, 20, 56, 170), 14.0f * uiScale);
+	drawFrame(ImGui::GetBackgroundDrawList(), ImVec2(12.0f * uiScale, 10.0f * uiScale),
+	          ImVec2(300.0f * uiScale, 110.0f * uiScale), uiScale);
 	drawTitle();
 	// The dialogue box takes the place of the control bar.
 	// 對話時以對話框取代控制列。
@@ -260,7 +262,7 @@ bool Hud::draw(core::Game& game, Camera& camera) {
 	}
 	if (camera.mode == CameraMode::Free) {
 		const ImVec2 spot(24.0f * uiScale, 112.0f * uiScale);
-		ImGui::GetForegroundDrawList()->AddText(spot, IM_COL32(255, 232, 205, 220),
+		ImGui::GetForegroundDrawList()->AddText(spot, theme().ink,
 		                                        translate(Text::OrbitHint, language));
 	}
 	if (!isAdvancedOpen) {

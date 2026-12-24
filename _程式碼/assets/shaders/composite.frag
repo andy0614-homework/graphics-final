@@ -97,7 +97,9 @@ int strokeGlyph(vec2 gradient) {
 }
 
 vec3 asciiStyle() {
-	vec2 cell = vec2(9.0, 12.0) * uUiScale;
+	// One screen pixel per glyph dot keeps outlines fine.
+	// 字點一點一像素，輪廓才細緻。
+	vec2 cell = vec2(6.0, 7.0) * max(1.0, floor(uUiScale));
 	vec2 index = floor(gl_FragCoord.xy / cell);
 	vec2 center = (index + 0.5) * cell * uTexel;
 	vec3 color = texture(uImage, center).rgb + texture(uBloom, center).rgb * 0.7;
@@ -110,7 +112,7 @@ vec3 asciiStyle() {
 		shape = strokeGlyph(gradient);
 	}
 
-	vec2 local = fract(gl_FragCoord.xy / cell) * vec2(6.0, 6.0) - vec2(0.5);
+	vec2 local = fract(gl_FragCoord.xy / cell) * vec2(6.0, 7.0) - vec2(0.0, 1.0);
 	ivec2 dotIndex = ivec2(floor(local));
 	float on = 0.0;
 	if (dotIndex.x >= 0 && dotIndex.x < 5 && dotIndex.y >= 0 && dotIndex.y < 5) {
@@ -121,7 +123,7 @@ vec3 asciiStyle() {
 	// 保留色相，提亮字元。
 	vec3 ink = color / max(max(color.r, max(color.g, color.b)), 0.001);
 	ink *= 0.35 + 0.75 * brightness;
-	return mix(color * 0.10, softClip(ink), on);
+	return mix(color * 0.22, softClip(ink * 1.2), on);
 }
 
 // Parallel pencil strokes at one angle. 單一角度的平行鉛筆線。
