@@ -14,7 +14,7 @@ namespace {
 
 constexpr float NEAR_PLANE = 0.5f;
 constexpr float FAR_PLANE = 700.0f;
-constexpr int CAR_COUNT = 3;
+constexpr int CAR_COUNT = 4;
 // Models are built small and enlarged here.
 // 模型以小尺寸建立，繪製時放大。
 constexpr float CREATURE_SIZE = 1.5f;
@@ -165,7 +165,8 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 	createShadowMap(shadowFrame, shadowDepth);
 	buildScenery(scenery);
 	scenery.upload();
-	const CarKind kinds[CAR_COUNT] = {CarKind::Head, CarKind::Conductor, CarKind::Cargo};
+	const CarKind kinds[CAR_COUNT] = {CarKind::Head, CarKind::Conductor, CarKind::Cargo,
+	                                  CarKind::Cargo};
 	for (int i = 0; i < CAR_COUNT; ++i) {
 		buildCar(cars[i], kinds[i]);
 		cars[i].upload();

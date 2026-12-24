@@ -15,11 +15,11 @@ constexpr float BLOWN_LENGTH = 8.0f;
 // 按鍵時間（秒）與最短距離。
 constexpr float PRESS_SECONDS = 1.6f;
 constexpr float PRESS_SHORTEST = 9.0f;
-constexpr float JUMP_HEIGHT = 4.0f;
+constexpr float JUMP_HEIGHT = 2.2f;
 constexpr float LANDING = 4.0f;
 // How far behind the head the last car rides.
 // 最後一節車廂落後車頭的距離。
-constexpr float TRAIN_LENGTH = 12.0f;
+constexpr float TRAIN_LENGTH = 16.0f;
 constexpr float SCAN_STEP = 1.0f;
 
 }  // namespace

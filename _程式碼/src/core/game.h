@@ -130,7 +130,7 @@ private:
 	Combat fight;
 	Jumps rails;
 	GameMode playMode = GameMode::Story;
-	RenderStyle style = RenderStyle::Pencil;
+	RenderStyle style = RenderStyle::Realistic;
 	float throttle = 0.0f;
 	float distance = 0.0f;
 	float parameter = 0.0f;

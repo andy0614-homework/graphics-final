@@ -144,9 +144,9 @@ vec3 pencilStyle() {
 	// 每秒重畫幾次抖動，像手繪動畫。
 	float tick = floor(uTime * 7.0) * 17.0;
 	vec2 wobble = vec2(noise(pixel * 0.03 + tick), noise(pixel * 0.03 - tick)) - 0.5;
-	vec2 uv = vUv + wobble * uTexel * 4.0;
+	vec2 uv = vUv + wobble * uTexel * 1.2;
 
-	vec3 color = texture(uImage, uv).rgb + texture(uBloom, uv).rgb * 0.3;
+	vec3 color = texture(uImage, uv).rgb;
 	float tone = clamp(luminance(color), 0.0, 1.0);
 
 	vec3 paper = vec3(0.955, 0.945, 0.915) - noise(pixel * 0.7) * 0.05;
@@ -160,7 +160,7 @@ vec3 pencilStyle() {
 	shade += hatch(pixel, 0.05, 5.0) * (1.0 - smoothstep(0.08, 0.22, tone));
 
 	float line = max(depthEdge(uv, 1.6), smoothstep(0.12, 0.35, length(colorGradient(uv, uTexel * 1.5))));
-	line = max(line, depthEdge(vUv - wobble * uTexel * 5.0, 1.0) * 0.6);
+	line = max(line, depthEdge(vUv - wobble * uTexel * 1.5, 1.0) * 0.25);
 	line *= 0.65 + 0.35 * noise(pixel * 0.35);
 
 	vec3 blueInk = vec3(0.16, 0.19, 0.46);

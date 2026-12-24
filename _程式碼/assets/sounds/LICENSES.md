@@ -25,5 +25,5 @@ All CC0 1.0 (public domain). 全部為 CC0 1.0（公眾領域）。
 
 | File 檔案 | Source 來源 |
 | --- | --- |
-| `explosion.wav`, `jump.wav`, `combo.wav`, `magin.wav`, `rack.wav` | Kenney (<https://kenney.nl>), copy in <https://github.com/kapishdima/soundcn> |
-| `reload.wav` | Meta Open Sound, <https://github.com/facebookincubator/Meta-open-sound> |
+| `explosion.wav`, `magin.wav`, `rack.wav` | Kenney (<https://kenney.nl>), copy in <https://github.com/kapishdima/soundcn> |
+| `reload.wav`, `jump.wav`, `combo.wav` | Meta Open Sound, <https://github.com/facebookincubator/Meta-open-sound> |

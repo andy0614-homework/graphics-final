@@ -39,8 +39,8 @@ private:
 	void drawFlash(float scale);
 	// A big red arrow that stays a while, pointing at whoever struck.
 	// 停留一段時間的大紅箭頭，指向打你的敵人。
-	void drawHurtArrow(const render::View& view, float scale);
-	void drawBossBanner(Language language);
+	void drawHurtArrow(const render::View& view, Language language, float scale);
+	void drawBossBanner();
 
 	std::vector<Number> numbers;
 	std::vector<Kill> kills;

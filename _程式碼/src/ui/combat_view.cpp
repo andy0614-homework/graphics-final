@@ -476,7 +476,6 @@ void CombatView::add(const std::vector<core::CombatEvent>& events) {
 		if (event.kind == core::CombatEventKind::JumpMiss) {
 			railText = Text::JumpMiss;
 			railTime = now;
-			hurtTime = now;
 			continue;
 		}
 		if (event.kind == core::CombatEventKind::PersonHit) {
@@ -566,7 +565,7 @@ void CombatView::drawFlash(float scale) {
 	                                        0.0f, 46.0f * scale);
 }
 
-void CombatView::drawHurtArrow(const render::View& view, float scale) {
+void CombatView::drawHurtArrow(const render::View& view, Language language, float scale) {
 	const float age = static_cast<float>(ImGui::GetTime() - hurtTime);
 	if (age > ARROW_SECONDS) {
 		return;
@@ -577,28 +576,43 @@ void CombatView::drawHurtArrow(const render::View& view, float scale) {
 	// Up on the screen means ahead, down means behind.
 	// 箭頭朝上代表前方、朝下代表背後。
 	const float angle = std::atan2(glm::dot(to, right), glm::dot(to, forward));
-	const ImVec2 along(std::sin(angle), -std::cos(angle));
 	const ImVec2 size = ImGui::GetIO().DisplaySize;
 	const ImVec2 middle(size.x * 0.5f, size.y * 0.5f);
-	const float inner = 90.0f * scale;
-	const float outer = 140.0f * scale;
-	const float half = 30.0f * scale;
+	const float radius = size.y * 0.36f;
 	const float fade = std::min((static_cast<float>(ARROW_SECONDS) - age) * 1.5f, 1.0f);
-	const ImVec2 tip(middle.x + along.x * outer, middle.y + along.y * outer);
-	const ImVec2 base(middle.x + along.x * inner, middle.y + along.y * inner);
-	ImGui::GetForegroundDrawList()->AddTriangleFilled(
-	    tip, ImVec2(base.x - along.y * half, base.y + along.x * half),
-	    ImVec2(base.x + along.y * half, base.y - along.x * half),
-	    IM_COL32(236, 40, 48, static_cast<int>(230.0f * fade)));
+	const ImU32 red = IM_COL32(236, 40, 48, static_cast<int>(230.0f * fade));
+	// Screen angles start at the right, ours start at the top.
+	// 螢幕角度從右方起算，這裡從上方起算。
+	const float centre = angle - 1.5707963f;
+	ImDrawList* list = ImGui::GetForegroundDrawList();
+	list->PathArcTo(middle, radius, centre - 0.45f, centre + 0.45f, 24);
+	list->PathStroke(red, 0, 22.0f * scale);
+	Text side = Text::DirectionAhead;
+	if (std::fabs(angle) > 2.35f) {
+		side = Text::DirectionBehind;
+	} else if (angle > 0.6f) {
+		side = Text::DirectionRight;
+	} else if (angle < -0.6f) {
+		side = Text::DirectionLeft;
+	}
+	const float inner = radius + 48.0f * scale;
+	const ImVec2 spot(middle.x + std::cos(centre) * inner, middle.y + std::sin(centre) * inner);
+	drawLabel(spot, ImGui::GetFontSize() * 1.7f, red, translate(side, language));
 }
 
-void CombatView::drawBossBanner(Language language) {
-	if (ImGui::GetTime() - bossTime > BANNER_SECONDS) {
+void CombatView::drawBossBanner() {
+	const float age = static_cast<float>(ImGui::GetTime() - bossTime);
+	if (age > BANNER_SECONDS) {
 		return;
 	}
 	const ImVec2 size = ImGui::GetIO().DisplaySize;
-	drawLabel(ImVec2(size.x * 0.5f, size.y * 0.3f), ImGui::GetFontSize() * 2.6f, WARN_COLOR,
-	          translate(Text::BossArrives, language));
+	const float slide =
+	    std::min(std::min(age, static_cast<float>(BANNER_SECONDS) - age) * 3.0f, 1.0f);
+	const float height = size.y * 0.09f * slide;
+	const ImU32 dark = IM_COL32(12, 10, 18, 235);
+	ImDrawList* list = ImGui::GetBackgroundDrawList();
+	list->AddRectFilled(ImVec2(0.0f, 0.0f), ImVec2(size.x, height), dark);
+	list->AddRectFilled(ImVec2(0.0f, size.y - height), size, dark);
 }
 
 // Jump prompt with its shrinking time bar, rail messages and the combo count.
@@ -633,8 +647,8 @@ void CombatView::draw(core::Game& game, const render::View& view, Language langu
 	}
 	isSketch = static_cast<int>(game.renderStyle()) == PENCIL_STYLE;
 	drawFlash(scale);
-	drawHurtArrow(view, scale);
-	drawBossBanner(language);
+	drawHurtArrow(view, language, scale);
+	drawBossBanner();
 	drawRails(game, language, scale);
 	drawEnemyMarks(game, view, scale);
 	drawPeopleBars(game, view, scale);
