@@ -37,10 +37,16 @@ private:
 	void drawNumbers(const render::View& view, float scale);
 	void drawKills(const core::Game& game, Language language, float scale);
 	void drawFlash(float scale);
+	// A big red arrow that stays a while, pointing at whoever struck.
+	// 停留一段時間的大紅箭頭，指向打你的敵人。
+	void drawHurtArrow(const render::View& view, float scale);
+	void drawBossBanner(Language language);
 
 	std::vector<Number> numbers;
 	std::vector<Kill> kills;
 	double hurtTime = -10.0;
+	glm::vec3 hurtFrom{0.0f};
+	double bossTime = -10.0;
 };
 
 }  // namespace ui

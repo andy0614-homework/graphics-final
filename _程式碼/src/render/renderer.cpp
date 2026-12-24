@@ -18,6 +18,9 @@ constexpr int CAR_COUNT = 3;
 // Models are built small and enlarged here.
 // 模型以小尺寸建立，繪製時放大。
 constexpr float CREATURE_SIZE = 1.5f;
+// The boss is drawn this many times larger than a gull.
+// Boss 比海鷗大的倍數。
+constexpr float BOSS_SCALE = 2.8f;
 constexpr int SHADOW_SIZE = 2048;
 const glm::vec3 BEACON_POSITION(-4.0f, 26.3f, -34.0f);
 constexpr float CAR_SPACING = 4.1f;
@@ -105,6 +108,45 @@ glm::mat4 carMatrix(const core::Frame& frame) {
 	                 glm::vec4(frame.forward, 0.0f), glm::vec4(frame.position, 1.0f));
 }
 
+// 0 before start, 1 after end, eased in between.
+// 起點前為 0、終點後為 1，中間平滑過渡。
+float ease(float from, float to, float value) {
+	const float t = std::clamp((value - from) / (to - from), 0.0f, 1.0f);
+	return t * t * (3.0f - 2.0f * t);
+}
+
+// Offsets of the moving parts at one moment of a reload.
+// 換彈某一刻各部件的位移。
+struct ReloadPose {
+	float lowered;
+	float magazine;
+	float slide;
+	float slap;
+	bool isHandShown;
+};
+
+// Tilt the gun, drop the old magazine, push in a new one, then rack the slide.
+// 傾槍、丟舊彈匣、插新彈匣、拉滑套。
+ReloadPose reloadPose(float progress) {
+	ReloadPose pose{0.0f, 0.0f, 0.0f, 0.0f, false};
+	pose.lowered = ease(0.0f, 0.16f, progress) - ease(0.84f, 1.0f, progress);
+	if (progress > 0.18f && progress < 0.42f) {
+		const float fall = (progress - 0.18f) / 0.24f;
+		pose.magazine = -1.8f * fall * fall;
+	} else if (progress >= 0.42f && progress < 0.70f) {
+		pose.magazine = -1.3f * (1.0f - ease(0.42f, 0.68f, progress));
+		pose.isHandShown = true;
+	}
+	if (progress > 0.68f && progress < 0.78f) {
+		pose.slap = std::sin((progress - 0.68f) / 0.10f * 3.14159265f);
+		pose.isHandShown = progress < 0.74f;
+	}
+	if (progress > 0.80f && progress < 0.96f) {
+		pose.slide = -0.24f * std::sin((progress - 0.80f) / 0.16f * 3.14159265f);
+	}
+	return pose;
+}
+
 }  // namespace
 
 bool Renderer::init(const std::filesystem::path& assets, const core::Game& game) {
@@ -137,8 +179,12 @@ bool Renderer::init(const std::filesystem::path& assets, const core::Game& game)
 	}
 	for (int i = 0; i < WEAPON_COUNT; ++i) {
 		buildWeapon(i, weapons[i]);
-		weapons[i].upload();
+		weapons[i].body.upload();
+		weapons[i].magazine.upload();
+		weapons[i].slide.upload();
 	}
+	buildSupportHand(supportHand);
+	supportHand.upload();
 	for (int layer = 0; layer < 3; ++layer) {
 		buildDetail(details[layer], layer);
 		details[layer].upload();
@@ -253,7 +299,13 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 void Renderer::drawCreature(int type, glm::mat4 placed, float age) {
 	const glm::vec3 up(0.0f, 1.0f, 0.0f);
 	const glm::vec3 nose(0.0f, 0.0f, 1.0f);
-	placed = glm::scale(placed, glm::vec3(CREATURE_SIZE));
+	float size = CREATURE_SIZE;
+	if (type == core::BOSS_TYPE) {
+		size *= BOSS_SCALE;
+	} else if (type == core::PUFFER_TYPE) {
+		size *= 1.0f + 0.12f * std::sin(age * 5.0f);
+	}
+	placed = glm::scale(placed, glm::vec3(size));
 	sceneShader.set("uModel", placed);
 	bodies[type].draw();
 	if (type == 2) {
@@ -270,7 +322,11 @@ void Renderer::drawCreature(int type, glm::mat4 placed, float age) {
 	}
 	// Two wings or fins flapping in mirror.
 	// 兩片翅膀或鰭鏡像拍動。
-	const float flap = std::sin(age * 10.0f) * 0.55f;
+	float beat = 10.0f;
+	if (type == core::BOSS_TYPE) {
+		beat = 4.0f;
+	}
+	const float flap = std::sin(age * beat) * 0.55f;
 	sceneShader.set("uModel", glm::rotate(placed, flap, nose));
 	parts[type].draw();
 	const glm::mat4 mirrored = glm::scale(placed, glm::vec3(-1.0f, 1.0f, 1.0f));
@@ -319,19 +375,41 @@ void Renderer::drawEffects(const core::Game& game, const View& view) {
 	const glm::vec3 up = glm::cross(right, forward);
 	const glm::mat4 camera(glm::vec4(right, 0.0f), glm::vec4(up, 0.0f), glm::vec4(forward, 0.0f),
 	                       glm::vec4(view.eye, 1.0f));
-	const int held = game.combat().weaponIndex();
+	drawHeldWeapon(game, camera);
+}
+
+void Renderer::drawHeldWeapon(const core::Game& game, const glm::mat4& camera) {
+	const core::Combat& fight = game.combat();
+	const int held = fight.weaponIndex();
 	const float kick = effects.kick();
-	glm::mat4 placed = glm::translate(camera, glm::vec3(0.46f, -0.40f, 1.15f - 0.14f * kick));
+	ReloadPose pose{0.0f, 0.0f, 0.0f, 0.0f, false};
+	if (fight.reloadLeft() > 0.0f) {
+		pose = reloadPose(1.0f - fight.reloadLeft() / fight.weapons()[held].reloadSeconds);
+	}
+	const glm::vec3 spot(0.46f - 0.20f * pose.lowered,
+	                     -0.40f + 0.20f * pose.lowered + 0.05f * pose.slap, 1.15f - 0.14f * kick);
+	glm::mat4 placed = glm::translate(camera, spot);
 	// The shovel swings down, guns jump up.
 	// 鐵鏟向下揮，槍往上跳。
-	float tilt = -0.22f * kick;
+	float tilt = -0.22f * kick - 0.42f * pose.lowered;
 	if (held == 3) {
 		tilt = 1.5f * std::sin(kick * 3.14159265f) * kick;
 	}
 	placed = glm::rotate(placed, tilt, glm::vec3(1.0f, 0.0f, 0.0f));
 	placed = glm::rotate(placed, -0.1f, glm::vec3(0.0f, 1.0f, 0.0f));
-	sceneShader.set("uModel", glm::scale(placed, glm::vec3(0.42f)));
-	weapons[held].draw();
+	placed = glm::rotate(placed, 0.75f * pose.lowered, glm::vec3(0.0f, 0.0f, 1.0f));
+	placed = glm::scale(placed, glm::vec3(0.42f));
+
+	sceneShader.set("uModel", placed);
+	weapons[held].body.draw();
+	const glm::vec3 pulled(0.0f, pose.magazine, 0.0f);
+	sceneShader.set("uModel", glm::translate(placed, pulled));
+	weapons[held].magazine.draw();
+	if (pose.isHandShown) {
+		supportHand.draw();
+	}
+	sceneShader.set("uModel", glm::translate(placed, glm::vec3(0.0f, 0.0f, pose.slide)));
+	weapons[held].slide.draw();
 }
 
 void Renderer::addEvents(const std::vector<core::CombatEvent>& events, const View& view) {

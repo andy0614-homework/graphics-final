@@ -39,7 +39,7 @@ const Entry ENTRIES[static_cast<int>(Text::Count)] = {
     {"射擊", "Shooting"},
     {"你", "You"},
     {"左鍵射擊　右鍵開鏡（狙擊）　1-4 換武器　R 換彈　Esc 顯示游標",
-     "Left fire, right scope (sniper), 1-4 weapons, R reload, Esc cursor"},
+	 "Left fire, right scope (sniper), 1-4 weapons, R reload, Esc cursor"},
     {"關卡", "Level"},
     {"高速衝刺", "Rush"},
     {"守住燈塔", "Defend the lighthouse"},
@@ -68,6 +68,8 @@ const Entry ENTRIES[static_cast<int>(Text::Count)] = {
     {"軌道已存檔", "Track saved"},
     {"軌道已讀取", "Track loaded"},
     {"檔案操作失敗", "File operation failed"},
+    {"近戰", "Melee"},
+    {"王來了！", "The boss is here!"},
 };
 
 }  // namespace

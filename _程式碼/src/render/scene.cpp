@@ -140,9 +140,21 @@ void addTrackPiece(Mesh& mesh, const core::Frame& from, const core::Frame& to, i
 	const glm::mat3 tie(from.right * 1.05f, from.up * 0.08f, from.forward * 0.18f);
 	mesh.addBox(from.position + from.up * -0.18f, tie, WOOD);
 
-	if (index % 4 == 0) {
+	// No pillars where the car is upside down or on its side.
+	// 車身倒置或側傾的段落不放支柱。
+	if (index % 4 == 0 && from.up.y > 0.6f) {
 		const glm::vec3 top = from.position + spine;
 		mesh.addBeam(glm::vec3(top.x, SEA_FLOOR, top.z), top, 0.5f, WHITE);
+	}
+}
+
+// Glowing red posts where the rail breaks off.
+// 斷軌兩端的紅色警示柱。
+void addBrokenEnd(Mesh& mesh, const core::Frame& frame) {
+	const glm::vec4 warning(1.0f, 0.18f, 0.12f, 0.8f);
+	for (float side : {-1.2f, 1.2f}) {
+		const glm::vec3 foot = frame.position + frame.right * side;
+		mesh.addBeam(foot, foot + frame.up * 1.1f, 0.28f, warning);
 	}
 }
 
@@ -283,10 +295,18 @@ void buildTrack(Mesh& mesh, const core::Track& track) {
 	const float spacing = 1.2f;
 	const int pieces = static_cast<int>(track.length() / spacing);
 	const float step = track.length() / pieces;
+	bool wasGap = track.isGapAt(track.parameterAt(step * (pieces - 0.5f)));
 	for (int i = 0; i < pieces; ++i) {
 		const core::Frame from = track.frameAt(track.parameterAt(step * i));
-		const core::Frame to = track.frameAt(track.parameterAt(step * (i + 1)));
-		addTrackPiece(mesh, from, to, i);
+		const bool isGap = track.isGapAt(track.parameterAt(step * (i + 0.5f)));
+		if (isGap != wasGap) {
+			addBrokenEnd(mesh, from);
+		}
+		wasGap = isGap;
+		if (!isGap) {
+			const core::Frame to = track.frameAt(track.parameterAt(step * (i + 1)));
+			addTrackPiece(mesh, from, to, i);
+		}
 	}
 }
 

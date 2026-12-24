@@ -36,6 +36,11 @@ struct EnemyType {
 	int fromLevel;
 };
 
+// Fixed places in the enemy type list.
+// 敵人種類清單中的固定位置。
+constexpr int PUFFER_TYPE = 4;
+constexpr int BOSS_TYPE = 5;
+
 struct Enemy {
 	int id;
 	int type;
@@ -47,9 +52,10 @@ struct Enemy {
 	// Seconds spent winding up beside the target.
 	// 貼近目標後的蓄力秒數。
 	float windUp;
+	float fullHealth;
 };
 
-enum class CombatEventKind { Shot, Hit, Kill, HeroHit, TowerHit, Reload };
+enum class CombatEventKind { Shot, Hit, Kill, HeroHit, TowerHit, Reload, BossArrive };
 
 // Something that just happened, for effects and on-screen text.
 // 剛發生的事，供特效與畫面文字使用。
@@ -66,7 +72,7 @@ struct CombatEvent {
 // Rush：高速衝刺。Defend：慢速繞燈塔打一波。
 // Time to swat an enemy before its blow lands.
 // 敵人出手前可以打掉它的時間。
-constexpr float ATTACK_WINDUP = 2.2f;
+constexpr float ATTACK_WINDUP = 3.0f;
 
 enum class CombatPhase { Rush, Defend, Cleared, Won, Lost };
 
@@ -134,6 +140,10 @@ private:
 	void spawnEnemies(float seconds, const Battlefield& field);
 	void spawn(const Battlefield& field, bool isTowerHunter);
 	void moveEnemies(float seconds, const Battlefield& field);
+	void spawnBoss(const Battlefield& field);
+	// The boss circles the train and strikes again and again.
+	// Boss 繞著列車盤旋，反覆出手。
+	void moveBoss(Enemy& boss, float seconds, const Battlefield& field);
 	void damageEnemy(size_t index, float damage, const glm::vec3& spot, bool isCritical);
 	int pickTarget(const glm::vec3& origin, const glm::vec3& ray, float& distance,
 	               bool& isCritical) const;
@@ -159,6 +169,8 @@ private:
 	float cooldown = 0.0f;
 	std::vector<int> loaded;
 	float reloading = 0.0f;
+	bool isBossWaiting = true;
+	float minionWait = 0.0f;
 	int lastLevel = 5;
 	int current = 1;
 	int quota = 0;

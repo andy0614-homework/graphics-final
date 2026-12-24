@@ -117,21 +117,34 @@ void testCombat() {
 	core::Combat fight;
 	fight.selectWeapon(2);
 	int kills = 0;
+	int bosses = 0;
 	int highest = 1;
 	for (int i = 0; i < 60 * 900; ++i) {
 		fight.update(1.0f / 60.0f, field);
 		highest = std::max(highest, fight.level());
 		if (!fight.enemies().empty()) {
-			fight.fire(field.hero, fight.enemies().front().position - field.hero);
+			// A player deals with whoever is closest first.
+			// 玩家會先打最近的。
+			glm::vec3 nearest = fight.enemies().front().position;
+			for (const core::Enemy& enemy : fight.enemies()) {
+				if (glm::length(enemy.position - field.hero) < glm::length(nearest - field.hero)) {
+					nearest = enemy.position;
+				}
+			}
+			fight.fire(field.hero, nearest - field.hero);
 		}
 		for (const core::CombatEvent& event : fight.takeEvents()) {
 			if (event.kind == core::CombatEventKind::Kill) {
 				++kills;
 			}
+			if (event.kind == core::CombatEventKind::BossArrive) {
+				++bosses;
+			}
 		}
 	}
 	expect(fight.phase() == core::CombatPhase::Won, "aimed shots win every level");
 	expect(highest == fight.levelCount() && kills > 30, "levels advance");
+	expect(bosses == fight.levelCount(), "one boss per level");
 	core::Combat gun;
 	for (int i = 0; i < 12; ++i) {
 		gun.update(0.5f, field);
@@ -155,9 +168,21 @@ void testRandomTrack() {
 		track.randomize(seed);
 		expect(track.length() > first.length() * 1.2f, "random loop is larger");
 		for (const glm::vec3& point : track.points()) {
-			expect(point.y > 2.0f && point.y < 30.0f, "height in range");
+			expect(point.y > 2.0f && point.y < 40.0f, "height in range");
 		}
 		const int count = static_cast<int>(track.points().size());
+		bool isBroken = false;
+		float lowestUp = 1.0f;
+		for (int i = 0; i < count * 16; ++i) {
+			const core::Frame frame = track.frameAt(i / 16.0f);
+			isBroken = isBroken || track.isGapAt(i / 16.0f);
+			lowestUp = std::min(lowestUp, frame.up.y);
+			expect(std::abs(glm::length(frame.up) - 1.0f) < 0.01f, "unit up vector");
+		}
+		expect(isBroken, "random loop has a gap");
+		expect(lowestUp < -0.8f, "random loop turns upside down");
+		core::Track copy;
+		expect(copy.fromText(track.toText()) && copy.toText() == track.toText(), "gap survives");
 		for (int i = 0; i < count; ++i) {
 			const float u = static_cast<float>(i);
 			const glm::vec3 before = track.frameAt(u - 0.0005f).forward;

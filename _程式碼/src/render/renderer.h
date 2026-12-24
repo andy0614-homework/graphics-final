@@ -73,6 +73,9 @@ private:
 	// Blood, tracers and the weapon in hand, on top of the water.
 	// 血、曳光與手上武器，畫在水面之上。
 	void drawEffects(const core::Game& game, const View& view);
+	// The held weapon, posed for recoil or reload.
+	// 手上的武器，依後座或換彈擺姿勢。
+	void drawHeldWeapon(const core::Game& game, const glm::mat4& camera);
 	void drawSky(const glm::mat4& viewProjection, const glm::vec3& eye, float time);
 	void drawWater(const glm::mat4& viewProjection, const glm::vec3& eye, float time);
 	void drawBeams(const glm::mat4& viewProjection, float time);
@@ -93,7 +96,8 @@ private:
 	Mesh hero;
 	Mesh bodies[CREATURE_COUNT];
 	Mesh parts[CREATURE_COUNT];
-	Mesh weapons[WEAPON_COUNT];
+	WeaponMesh weapons[WEAPON_COUNT];
+	Mesh supportHand;
 	Effects effects;
 	Mesh marker;
 	Mesh water;

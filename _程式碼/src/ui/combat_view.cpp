@@ -19,7 +19,14 @@ constexpr double NUMBER_SECONDS = 0.8;
 constexpr double KILL_SECONDS = 2.5;
 constexpr double STREAK_SECONDS = 2.0;
 constexpr size_t MAX_KILL_LINES = 4;
-constexpr int BAR_SEGMENTS = 10;
+constexpr double ARROW_SECONDS = 3.5;
+constexpr double BANNER_SECONDS = 3.0;
+// Pencil style draws bars by hand on paper.
+// 鉛筆風格時血條改為紙上手繪。
+constexpr int PENCIL_STYLE = static_cast<int>(core::RenderStyle::Pencil);
+const ImU32 PAPER = IM_COL32(244, 240, 230, 255);
+const ImU32 GRAPHITE = IM_COL32(56, 52, 60, 235);
+bool isSketch = false;
 // Darker than the thin bars so the white text stays readable.
 // 比細血條深，白字才看得清楚。
 constexpr ImU32 DEEP_GREEN = IM_COL32(34, 140, 70, 255);
@@ -51,10 +58,56 @@ void drawLabel(const ImVec2& center, float size, ImU32 color, const std::string&
 	list->AddText(ImGui::GetFont(), size, spot, color, text.c_str());
 }
 
+// One wobbly pencil line; the same seed always wobbles the same way.
+// 一條手抖的鉛筆線；同一種子抖法固定。
+void addPencilLine(ImDrawList* list, const ImVec2& from, const ImVec2& to, float seed,
+                   float wobble) {
+	constexpr int STEPS = 9;
+	ImVec2 points[STEPS];
+	for (int i = 0; i < STEPS; ++i) {
+		const float t = static_cast<float>(i) / (STEPS - 1);
+		points[i] =
+		    ImVec2(from.x + (to.x - from.x) * t + std::sin(seed + i * 2.3f) * wobble,
+			       from.y + (to.y - from.y) * t + std::sin(seed * 1.7f + i * 3.1f) * wobble);
+	}
+	list->AddPolyline(points, STEPS, GRAPHITE, 0, 1.6f);
+}
+
+// Paper, slanted colour hatching and a twice-drawn outline.
+// 紙底、斜線上色，外框描兩次。
+void drawSketchBar(const ImVec2& low, const ImVec2& high, float ratio, ImU32 color) {
+	ImDrawList* list = ImGui::GetForegroundDrawList();
+	const float height = high.y - low.y;
+	const float filled = low.x + (high.x - low.x) * std::clamp(ratio, 0.0f, 1.0f);
+	list->AddRectFilled(low, high, PAPER, 3.0f);
+	list->AddRectFilled(low, ImVec2(filled, high.y), (color & 0x00FFFFFF) | 0x70000000);
+	list->PushClipRect(low, ImVec2(filled, high.y), true);
+	for (float x = low.x - height; x < filled; x += 5.0f) {
+		const float shake = std::sin(x * 0.7f) * 1.5f;
+		list->AddLine(ImVec2(x + shake, high.y), ImVec2(x + height, low.y - shake), color, 2.0f);
+	}
+	list->PopClipRect();
+	for (int pass = 0; pass < 2; ++pass) {
+		const float seed = pass * 4.0f + 1.0f;
+		const float over = 2.0f + pass * 2.0f;
+		addPencilLine(list, ImVec2(low.x - over, low.y), ImVec2(high.x + over, low.y), seed, 1.2f);
+		addPencilLine(list, ImVec2(high.x, low.y - 2.0f), ImVec2(high.x, high.y + 2.0f),
+		              seed + 1.0f, 1.0f);
+		addPencilLine(list, ImVec2(high.x + over, high.y), ImVec2(low.x - over, high.y),
+		              seed + 2.0f, 1.2f);
+		addPencilLine(list, ImVec2(low.x, high.y + 2.0f), ImVec2(low.x, low.y - 2.0f), seed + 3.0f,
+		              1.0f);
+	}
+}
+
 void drawHealthBar(const ImVec2& center, float width, float ratio, ImU32 color, float scale) {
 	ImDrawList* list = ImGui::GetForegroundDrawList();
 	const ImVec2 low(center.x - width * 0.5f, center.y - 6.0f * scale);
 	const ImVec2 high(center.x + width * 0.5f, center.y + 6.0f * scale);
+	if (isSketch) {
+		drawSketchBar(low, high, ratio, color);
+		return;
+	}
 	list->AddRectFilled(ImVec2(low.x - 2.0f, low.y - 2.0f), ImVec2(high.x + 2.0f, high.y + 2.0f),
 	                    SHADOW, 7.0f * scale);
 	list->AddRectFilled(low, ImVec2(low.x + width * ratio, high.y), color, 6.0f * scale);
@@ -66,24 +119,33 @@ struct BarValue {
 	float full;
 };
 
-// A thick segmented blood bar with its name and number inside.
-// 分格的粗血條，名稱與數字寫在條上。
+// A thick blood bar with its name and number inside.
+// 粗血條，名稱與數字寫在條上。
 void drawNumberBar(const ImVec2& center, float width, const BarValue& bar, float scale) {
 	ImDrawList* list = ImGui::GetForegroundDrawList();
 	const float half = 13.0f * scale;
 	const ImVec2 low(center.x - width * 0.5f, center.y - half);
 	const ImVec2 high(center.x + width * 0.5f, center.y + half);
+	const std::string text = std::string(bar.name) + "  " +
+	                         std::to_string(static_cast<int>(bar.value)) + " / " +
+	                         std::to_string(static_cast<int>(bar.full));
+	if (isSketch) {
+		drawSketchBar(low, high, bar.value / bar.full, DEEP_GREEN);
+		// A paper strip keeps the pencil writing readable over the hatching.
+		// 紙條墊底，斜線上的字才看得清楚。
+		const ImVec2 extent = ImGui::CalcTextSize(text.c_str());
+		const ImVec2 spot(center.x - extent.x * 0.5f, center.y - extent.y * 0.5f);
+		list->AddRectFilled(ImVec2(spot.x - 6.0f, spot.y),
+		                    ImVec2(spot.x + extent.x + 6.0f, spot.y + extent.y),
+		                    (PAPER & 0x00FFFFFF) | 0xD0000000, 4.0f);
+		list->AddText(spot, GRAPHITE, text.c_str());
+		return;
+	}
 	list->AddRectFilled(ImVec2(low.x - 3.0f, low.y - 3.0f), ImVec2(high.x + 3.0f, high.y + 3.0f),
 	                    SHADOW, 6.0f * scale);
 	list->AddRectFilled(low, ImVec2(low.x + width * bar.value / bar.full, high.y), DEEP_GREEN,
 	                    4.0f * scale);
-	for (int i = 1; i < BAR_SEGMENTS; ++i) {
-		const float x = low.x + width * i / BAR_SEGMENTS;
-		list->AddLine(ImVec2(x, low.y), ImVec2(x, high.y), SHADOW, 2.0f);
-	}
-	drawLabel(center, ImGui::GetFontSize(), WHITE_TEXT,
-	          std::string(bar.name) + "  " + std::to_string(static_cast<int>(bar.value)) + " / " +
-	              std::to_string(static_cast<int>(bar.full)));
+	drawLabel(center, ImGui::GetFontSize(), WHITE_TEXT, text);
 }
 
 // Enemy bars appear after the first hit; off-screen enemies get an edge arrow.
@@ -101,6 +163,10 @@ void drawEnemyMarks(const core::Game& game, const render::View& view, float scal
 		const glm::vec3 above = enemy.position + glm::vec3(0.0f, type.radius + 1.4f, 0.0f);
 		const bool isOnScreen = projectToScreen(view, above, spot) && spot.x > 0.0f &&
 		                        spot.x < size.x && spot.y > 0.0f && spot.y < size.y;
+		// Enemies near the screen edge or outside it also get an arrow.
+		// 靠近畫面邊緣或在畫面外的敵人都給箭頭。
+		const bool isCentral = isOnScreen && std::abs(spot.x - middle.x) < size.x * 0.4f &&
+		                       std::abs(spot.y - middle.y) < size.y * 0.4f;
 		if (isOnScreen) {
 			// A shrinking bar warns that a blow is coming.
 			// 縮短的黃條預告敵人即將出手。
@@ -111,21 +177,25 @@ void drawEnemyMarks(const core::Game& game, const render::View& view, float scal
 				drawHealthBar(ImVec2(spot.x, spot.y - 14.0f * scale), 66.0f * scale, left,
 				              WARN_COLOR, scale);
 			}
-			if (enemy.isHurt) {
-				drawHealthBar(spot, 66.0f * scale, enemy.health / type.health, ENEMY_COLOR, scale);
+			if (enemy.isHurt && enemy.type != core::BOSS_TYPE) {
+				drawHealthBar(spot, 66.0f * scale, enemy.health / enemy.fullHealth, ENEMY_COLOR,
+				              scale);
 			}
+		}
+		if (isCentral) {
 			continue;
 		}
 		const glm::vec3 to = enemy.position - view.eye;
 		const float angle = std::atan2(-glm::dot(to, up), glm::dot(to, right));
 		const ImVec2 along(std::cos(angle), std::sin(angle));
 		const float ring = size.y * 0.3f;
-		const ImVec2 tip(middle.x + along.x * (ring + 18.0f * scale),
-		                 middle.y + along.y * (ring + 18.0f * scale));
+		const ImVec2 tip(middle.x + along.x * (ring + 26.0f * scale),
+		                 middle.y + along.y * (ring + 26.0f * scale));
 		const ImVec2 base(middle.x + along.x * ring, middle.y + along.y * ring);
 		ImGui::GetForegroundDrawList()->AddTriangleFilled(
-		    tip, ImVec2(base.x - along.y * 9.0f * scale, base.y + along.x * 9.0f * scale),
-		    ImVec2(base.x + along.y * 9.0f * scale, base.y - along.x * 9.0f * scale), ENEMY_COLOR);
+		    tip, ImVec2(base.x - along.y * 13.0f * scale, base.y + along.x * 13.0f * scale),
+		    ImVec2(base.x + along.y * 13.0f * scale, base.y - along.x * 13.0f * scale),
+		    ENEMY_COLOR);
 	}
 }
 
@@ -141,6 +211,14 @@ void drawFriendBars(const core::Game& game, const render::View& view, Language l
 	          translate(Text::Lighthouse, language));
 	drawHealthBar(tower, 420.0f * scale, fight.towerHealth() / fight.towerMaxHealth(), FRIEND_COLOR,
 	              scale);
+	for (const core::Enemy& enemy : fight.enemies()) {
+		if (enemy.type == core::BOSS_TYPE) {
+			drawNumberBar(ImVec2(size.x * 0.5f, 128.0f * scale), 520.0f * scale,
+			              {pick(fight.enemyTypes()[enemy.type].name, language), enemy.health,
+			               enemy.fullHealth},
+			              scale);
+		}
+	}
 	ImVec2 onTower;
 	if (projectToScreen(view, game.towerPosition() + glm::vec3(0.0f, 9.0f, 0.0f), onTower)) {
 		drawNumberBar(
@@ -214,21 +292,74 @@ void drawSlots(const core::Game& game, Language language, float scale) {
 	}
 }
 
-// Rounds left beside the crosshair.
-// 準星旁顯示剩餘彈數。
-void drawAmmo(const core::Game& game, Language language, float scale) {
-	const core::Combat& fight = game.combat();
-	const int magazine = fight.weapons()[fight.weaponIndex()].magazine;
-	if (magazine == 0) {
+// One bullet: a case with a pointed tip; spent ones are only outlined.
+// 一顆子彈：彈殼加尖頭；打掉的只剩外框。
+void drawBullet(const ImVec2& low, float width, float height, bool isLoaded) {
+	ImDrawList* list = ImGui::GetForegroundDrawList();
+	const ImVec2 neck(low.x, low.y + height * 0.34f);
+	const ImVec2 high(low.x + width, low.y + height);
+	const ImVec2 point(low.x + width * 0.5f, low.y);
+	const ImVec2 right(high.x, neck.y);
+	if (!isLoaded) {
+		list->AddRect(neck, high, (theme().ink & 0x00FFFFFF) | 0x60000000);
 		return;
 	}
-	std::string text = std::to_string(fight.ammo()) + " / " + std::to_string(magazine);
-	if (fight.reloadLeft() > 0.0f) {
-		text = translate(Text::Reloading, language);
-	}
+	list->AddRectFilled(neck, high, IM_COL32(214, 160, 52, 255), 1.0f);
+	list->AddTriangleFilled(point, right, neck, IM_COL32(186, 98, 62, 255));
+	list->AddRect(neck, high, GRAPHITE, 1.0f);
+}
+
+// Weapon name, count, a bullet per round and the reload progress, bottom right.
+// 右下角：武器名稱、彈數、逐顆子彈圖示與換彈進度。
+void drawAmmoPanel(const core::Game& game, Language language, float scale) {
+	const core::Combat& fight = game.combat();
+	const core::Weapon& weapon = fight.weapons()[fight.weaponIndex()];
 	const ImVec2 size = ImGui::GetIO().DisplaySize;
-	drawLabel(ImVec2(size.x * 0.5f + 70.0f * scale, size.y * 0.5f + 40.0f * scale),
-	          ImGui::GetFontSize() * 1.3f, WHITE_TEXT, text);
+	const ImVec2 high(size.x - 18.0f * scale, size.y - 18.0f * scale);
+	const ImVec2 low(high.x - 252.0f * scale, high.y - 108.0f * scale);
+	ImDrawList* list = ImGui::GetForegroundDrawList();
+	drawFrame(list, low, high, scale);
+	const ImVec2 corner(low.x + 14.0f * scale, low.y + 10.0f * scale);
+	list->AddText(corner, theme().ink, pick(weapon.name, language));
+	if (weapon.magazine == 0) {
+		list->AddText(ImVec2(corner.x, corner.y + 34.0f * scale), theme().ink,
+		              translate(Text::Melee, language));
+		return;
+	}
+	float progress = 1.0f;
+	int shown = fight.ammo();
+	if (fight.reloadLeft() > 0.0f) {
+		progress = 1.0f - fight.reloadLeft() / weapon.reloadSeconds;
+		// The rounds fill back in once the new magazine is in.
+		// 新彈匣插入後子彈圖示補回。
+		shown = 0;
+		if (progress > 0.68f) {
+			shown = weapon.magazine;
+		}
+	}
+	const std::string count = std::to_string(shown) + " / " + std::to_string(weapon.magazine);
+	const float big = ImGui::GetFontSize() * 1.5f;
+	const float wide = ImGui::GetFont()->CalcTextSizeA(big, 10000.0f, 0.0f, count.c_str()).x;
+	list->AddText(ImGui::GetFont(), big,
+	              ImVec2(high.x - 14.0f * scale - wide, low.y + 6.0f * scale), theme().ink,
+	              count.c_str());
+
+	const int perRow = 15;
+	const float step = 15.0f * scale;
+	for (int i = 0; i < weapon.magazine; ++i) {
+		const ImVec2 spot(corner.x + (i % perRow) * step,
+		                  low.y + 40.0f * scale + (i / perRow) * 28.0f * scale);
+		drawBullet(spot, 9.0f * scale, 24.0f * scale, i < shown);
+	}
+	if (fight.reloadLeft() > 0.0f) {
+		const ImVec2 left(low.x, low.y - 14.0f * scale);
+		list->AddRectFilled(left, ImVec2(high.x, left.y + 8.0f * scale), SHADOW, 4.0f);
+		list->AddRectFilled(left,
+		                    ImVec2(left.x + (high.x - left.x) * progress, left.y + 8.0f * scale),
+		                    WARN_COLOR, 4.0f);
+		drawLabel(ImVec2(size.x * 0.5f, size.y * 0.5f + 46.0f * scale), ImGui::GetFontSize() * 1.3f,
+		          WHITE_TEXT, translate(Text::Reloading, language));
+	}
 }
 
 void drawCrosshair(float scale) {
@@ -311,6 +442,11 @@ void CombatView::add(const std::vector<core::CombatEvent>& events) {
 	for (const core::CombatEvent& event : events) {
 		if (event.kind == core::CombatEventKind::HeroHit) {
 			hurtTime = now;
+			hurtFrom = event.from;
+			continue;
+		}
+		if (event.kind == core::CombatEventKind::BossArrive) {
+			bossTime = now;
 			continue;
 		}
 		const bool isKill = event.kind == core::CombatEventKind::Kill;
@@ -387,9 +523,44 @@ void CombatView::drawFlash(float scale) {
 		return;
 	}
 	const ImVec2 size = ImGui::GetIO().DisplaySize;
-	const int alpha = static_cast<int>(200.0f * (1.0f - age * 2.0f));
+	const int alpha = static_cast<int>(110.0f * (1.0f - age * 2.0f));
 	ImGui::GetBackgroundDrawList()->AddRect(ImVec2(0.0f, 0.0f), size, IM_COL32(220, 20, 30, alpha),
-	                                        0.0f, 90.0f * scale);
+	                                        0.0f, 46.0f * scale);
+}
+
+void CombatView::drawHurtArrow(const render::View& view, float scale) {
+	const float age = static_cast<float>(ImGui::GetTime() - hurtTime);
+	if (age > ARROW_SECONDS) {
+		return;
+	}
+	const glm::vec3 forward = glm::normalize(view.target - view.eye);
+	const glm::vec3 right = glm::normalize(glm::cross(forward, view.up));
+	const glm::vec3 to = hurtFrom - view.eye;
+	// Up on the screen means ahead, down means behind.
+	// 箭頭朝上代表前方、朝下代表背後。
+	const float angle = std::atan2(glm::dot(to, right), glm::dot(to, forward));
+	const ImVec2 along(std::sin(angle), -std::cos(angle));
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	const ImVec2 middle(size.x * 0.5f, size.y * 0.5f);
+	const float inner = 90.0f * scale;
+	const float outer = 140.0f * scale;
+	const float half = 30.0f * scale;
+	const float fade = std::min((static_cast<float>(ARROW_SECONDS) - age) * 1.5f, 1.0f);
+	const ImVec2 tip(middle.x + along.x * outer, middle.y + along.y * outer);
+	const ImVec2 base(middle.x + along.x * inner, middle.y + along.y * inner);
+	ImGui::GetForegroundDrawList()->AddTriangleFilled(
+	    tip, ImVec2(base.x - along.y * half, base.y + along.x * half),
+	    ImVec2(base.x + along.y * half, base.y - along.x * half),
+	    IM_COL32(236, 40, 48, static_cast<int>(230.0f * fade)));
+}
+
+void CombatView::drawBossBanner(Language language) {
+	if (ImGui::GetTime() - bossTime > BANNER_SECONDS) {
+		return;
+	}
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	drawLabel(ImVec2(size.x * 0.5f, size.y * 0.3f), ImGui::GetFontSize() * 2.6f, WARN_COLOR,
+	          translate(Text::BossArrives, language));
 }
 
 void CombatView::draw(core::Game& game, const render::View& view, Language language, bool isAiming,
@@ -397,8 +568,10 @@ void CombatView::draw(core::Game& game, const render::View& view, Language langu
 	if (view.isScoped) {
 		drawScope(scale);
 	}
+	isSketch = static_cast<int>(game.renderStyle()) == PENCIL_STYLE;
 	drawFlash(scale);
-	drawAmmo(game, language, scale);
+	drawHurtArrow(view, scale);
+	drawBossBanner(language);
 	drawEnemyMarks(game, view, scale);
 	drawNumbers(view, scale);
 	drawKills(game, language, scale);
@@ -412,6 +585,7 @@ void CombatView::draw(core::Game& game, const render::View& view, Language langu
 	if (!view.isScoped) {
 		drawCrosshair(scale);
 		drawSlots(game, language, scale);
+		drawAmmoPanel(game, language, scale);
 	}
 	const ImVec2 size = ImGui::GetIO().DisplaySize;
 	Text hint = Text::ClickToAim;

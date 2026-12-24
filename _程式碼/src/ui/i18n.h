@@ -63,6 +63,8 @@ enum class Text {
 	TrackSaved,
 	TrackLoaded,
 	TrackFailed,
+	Melee,
+	BossArrives,
 	Count
 };
 

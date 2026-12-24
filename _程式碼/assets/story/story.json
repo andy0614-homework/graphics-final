@@ -37,7 +37,9 @@
       { "zh": "呆海鷗", "en": "Derp gull", "health": 4, "speed": 7, "damage": 8, "fromLevel": 1 },
       { "zh": "飛魚", "en": "Flying fish", "health": 2, "speed": 12, "damage": 5, "fromLevel": 2 },
       { "zh": "水母氣球", "en": "Jelly balloon", "health": 10, "speed": 4, "damage": 15, "fromLevel": 3 },
-      { "zh": "怪飛碟", "en": "Odd saucer", "health": 20, "speed": 5, "damage": 22, "fromLevel": 4 }
+      { "zh": "怪飛碟", "en": "Odd saucer", "health": 20, "speed": 5, "damage": 22, "fromLevel": 4 },
+      { "zh": "氣鼓河豚", "en": "Puffed blowfish", "health": 6, "speed": 8, "damage": 9, "fromLevel": 1 },
+      { "zh": "海鷗王", "en": "Gull King", "health": 36, "speed": 6, "damage": 14, "fromLevel": 1 }
     ],
     "win": {
       "zh": "燈塔保住了，列車平安！",

@@ -17,6 +17,12 @@ constexpr float WILD_FOLLOW = 12.0f;
 constexpr float LOOK_SPEED = 0.0022f;
 constexpr float NORMAL_FIELD = 66.0f;
 constexpr float SCOPE_FIELD = 17.0f;
+// Wider view while shooting shows more around and feels steadier.
+// 射擊時視野較寬，看得到四周也較穩。
+constexpr float AIM_FIELD = 72.0f;
+// Below this the car is in a loop and comfort cameras hold their direction.
+// 低於此值代表正在迴圈中，防暈鏡頭維持原方向。
+constexpr float UPRIGHT = 0.6f;
 const glm::vec3 WORLD_UP(0.0f, 1.0f, 0.0f);
 
 // Bank into the turn (only when comfort is off).
@@ -58,21 +64,28 @@ void Camera::follow(const glm::vec3& wanted, float seconds, bool isComfort) {
 render::View Camera::rideView(const core::Game& game, float seconds) {
 	const core::Frame head = game.trainFrame(0.3f);
 	const bool isComfort = game.isComfort();
-	glm::vec3 wanted = head.forward;
-	if (isComfort) {
-		// Less pitch keeps the horizon calm.
-		// 俯仰減小，地平線較穩。
-		wanted = glm::normalize(glm::vec3(wanted.x, wanted.y * 0.4f, wanted.z));
-	}
-	follow(wanted, seconds, isComfort);
-
-	const glm::vec3 eye = head.position + WORLD_UP * 2.8f;
 	glm::vec3 up = WORLD_UP;
 	float field = 66.0f;
-	if (!isComfort) {
-		up = bankedUp(game, head.forward);
+	if (isComfort) {
+		// Less pitch keeps the horizon calm, and loops do not turn the view.
+		// 俯仰減小，地平線較穩；迴圈不轉動視角。
+		if (head.up.y > UPRIGHT) {
+			const glm::vec3 level(head.forward.x, head.forward.y * 0.4f, head.forward.z);
+			follow(glm::normalize(level), seconds, true);
+		} else if (glm::length(heading) < 0.5f) {
+			heading = glm::vec3(0.0f, 0.0f, 1.0f);
+		}
+	} else {
+		// Full ride: the view goes round the loop with the car.
+		// 完整體驗：視角跟著車身繞迴圈。
+		heading = head.forward;
+		up = head.up;
+		if (head.up.y > 0.9f) {
+			up = bankedUp(game, head.forward);
+		}
 		field = std::clamp(64.0f + game.currentSpeed() * 1.5f, 66.0f, 96.0f);
 	}
+	const glm::vec3 eye = head.position + head.up * 2.8f;
 	return {eye, eye + heading * 10.0f - WORLD_UP, up, field, true, false};
 }
 
@@ -80,8 +93,12 @@ render::View Camera::rideView(const core::Game& game, float seconds) {
 // 從後方側邊跟車。
 render::View Camera::chaseView(const core::Game& game, float seconds) {
 	const core::Frame middle = game.trainFrame(3.0f);
-	const glm::vec3 flat = glm::normalize(glm::vec3(middle.forward.x, 0.0f, middle.forward.z));
-	follow(flat, seconds, game.isComfort());
+	const glm::vec3 level(middle.forward.x, 0.0f, middle.forward.z);
+	if (middle.up.y > UPRIGHT && glm::length(level) > 0.3f) {
+		follow(glm::normalize(level), seconds, game.isComfort());
+	} else if (glm::length(heading) < 0.5f) {
+		heading = glm::vec3(0.0f, 0.0f, 1.0f);
+	}
 
 	const glm::vec3 side = glm::normalize(glm::cross(heading, WORLD_UP));
 	const glm::vec3 eye = middle.position - heading * 15.0f + side * 9.0f + WORLD_UP * 6.5f;
@@ -121,10 +138,10 @@ void Camera::setScoped(bool isOn) {
 // Through the hero's eyes, aimed only by the mouse.
 // 主角第一人稱，只由滑鼠控制方向。
 render::View Camera::shootingView(const core::Game& game) const {
-	const glm::vec3 eye = game.heroPosition() + WORLD_UP * 0.8f;
+	const glm::vec3 eye = game.heroPosition() + game.trainFrame(0.0f).up * 0.8f;
 	const glm::vec3 aim(std::sin(aimYaw) * std::cos(aimPitch), std::sin(aimPitch),
 	                    std::cos(aimYaw) * std::cos(aimPitch));
-	float field = NORMAL_FIELD;
+	float field = AIM_FIELD;
 	if (isScoped) {
 		field = SCOPE_FIELD;
 	}

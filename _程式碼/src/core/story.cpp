@@ -22,7 +22,7 @@ Conversation readConversation(const Json& lines, const Json& speakers) {
 		const Json& speaker = speakers.at(who);
 		conversation.push_back(
 		    {who, speaker.at("zh").get<std::string>(), speaker.at("en").get<std::string>(),
-		     item.at("zh").get<std::string>(), item.at("en").get<std::string>()});
+			 item.at("zh").get<std::string>(), item.at("en").get<std::string>()});
 	}
 	return conversation;
 }

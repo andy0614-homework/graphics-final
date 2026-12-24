@@ -39,6 +39,10 @@ Light the five sea lamps along the track to wake the sleeping lighthouse.
 
 ### Shooting mode
 
+The game starts in shooting mode. Each level ends with the Gull King, who circles the train and calls helpers. Puffed blowfish swerve as they close in. Enemies that get near shout from their direction (stereo, muffled when behind you; headphones help).
+
+Random tracks always contain a vertical loop, a broken section the train jumps over, a climbing spiral and a double hill. In a saved track file, `gap` after a point removes the rails of the segment that follows it.
+
 Five levels. Each one is a fast rush, then a slow pass by the lighthouse while a wave attacks
 the lighthouse and the train. Newer fliers appear at higher levels. The view is first person and
 only the mouse turns it, and the train slows while careful aiming is needed, to limit motion
@@ -88,6 +92,10 @@ build\Release\lighthouse_line.exe
 沿軌道點亮五盞海燈，喚醒沉睡的燈塔。
 
 ### 射擊模式
+
+遊戲一開始就是射擊模式。每關最後出現海鷗王，繞著列車盤旋並叫幫手。氣鼓河豚會蛇行逼近。敵人靠近時從所在方向喊叫（立體聲，背後的聲音較悶；建議戴耳機）。
+
+隨機軌道一定包含垂直迴圈、一段飛越的斷軌、爬升螺旋與連續兩個小丘。軌道存檔中，點後面加上 `gap` 代表其後的線段沒有鐵軌。
 
 共 5 關。每關先高速衝刺，再慢速經過燈塔，此時一波敵人攻擊燈塔與列車；關卡越高出現越多怪飛行物。
 視角為第一人稱、只由滑鼠轉動，需要瞄準時列車放慢，減少暈眩。每次執行都是新的隨機環線

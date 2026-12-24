@@ -28,6 +28,12 @@ constexpr float HERO_REACH = 4.5f;
 constexpr float TOWER_REACH = 3.5f;
 constexpr float CRITICAL_BONUS = 2.0f;
 constexpr float MELEE_CONE = 0.55f;
+// The boss keeps this distance and rests between blows.
+// Boss 保持的距離，以及兩次出手間的喘息。
+constexpr float BOSS_REACH = 24.0f;
+constexpr float BOSS_REST = 4.0f;
+constexpr float BOSS_TURN = 0.35f;
+constexpr float BOSS_MINION_SECONDS = 10.0f;
 
 CombatText readText(const Json& block, const CombatText& fallback) {
 	return {block.value("zh", fallback.chinese), block.value("en", fallback.english)};
@@ -60,13 +66,15 @@ EnemyType readEnemy(const Json& item, const EnemyType& base) {
 // 順序固定：renderer 的模型依同樣順序。
 Combat::Combat()
     : arsenal{{{"手槍", "Pistol"}, 2.0f, 0.28f, 160.0f, false, false, 12, 1.1f},
-              {{"狙擊槍", "Sniper"}, 8.0f, 1.1f, 320.0f, false, false, 5, 2.2f},
-              {{"步槍", "Rifle"}, 1.0f, 0.1f, 160.0f, true, false, 30, 1.8f},
-              {{"鐵鏟", "Shovel"}, 6.0f, 0.55f, 6.0f, false, true, 0, 0.0f}},
+	          {{"狙擊槍", "Sniper"}, 8.0f, 1.1f, 320.0f, false, false, 5, 2.2f},
+	          {{"步槍", "Rifle"}, 1.0f, 0.1f, 160.0f, true, false, 30, 1.8f},
+	          {{"鐵鏟", "Shovel"}, 6.0f, 0.55f, 6.0f, false, true, 0, 0.0f}},
       types{{{"呆海鷗", "Derp gull"}, 4.0f, 7.0f, 8.0f, 1.9f, 1},
-            {{"飛魚", "Flying fish"}, 2.0f, 12.0f, 5.0f, 1.4f, 2},
-            {{"水母氣球", "Jelly balloon"}, 10.0f, 4.0f, 15.0f, 2.6f, 3},
-            {{"怪飛碟", "Odd saucer"}, 20.0f, 5.0f, 22.0f, 3.2f, 4}},
+	        {{"飛魚", "Flying fish"}, 2.0f, 12.0f, 5.0f, 1.4f, 2},
+	        {{"水母氣球", "Jelly balloon"}, 10.0f, 4.0f, 15.0f, 2.6f, 3},
+	        {{"怪飛碟", "Odd saucer"}, 20.0f, 5.0f, 22.0f, 3.2f, 4},
+	        {{"氣鼓河豚", "Puffed blowfish"}, 6.0f, 8.0f, 9.0f, 1.8f, 1},
+	        {{"海鷗王", "Gull King"}, 36.0f, 6.0f, 14.0f, 5.5f, 1}},
       win{"燈塔保住了，列車平安！", "The lighthouse stands. The train is safe!"},
       lose{"守不住了……", "We could not hold them..."} {
 	refill();
@@ -119,6 +127,7 @@ void Combat::startLevel(int number) {
 	phaseTime = 0.0f;
 	spawnWait = 2.0f;
 	quota = 0;
+	isBossWaiting = true;
 	refill();
 }
 
@@ -164,16 +173,20 @@ float Combat::random() {
 	return value - std::floor(value);
 }
 
-// Newer, stranger types appear as the levels go up.
-// 關卡越高，出現越多奇怪的種類。
+// Newer, stranger types appear as the levels go up; the boss is never random.
+// 關卡越高，出現越多奇怪的種類；Boss 不會隨機出現。
 int Combat::pickType() {
-	int unlocked = 0;
-	for (const EnemyType& type : types) {
-		if (type.fromLevel <= current) {
-			++unlocked;
+	std::vector<int> unlocked;
+	for (size_t i = 0; i < types.size(); ++i) {
+		if (static_cast<int>(i) != BOSS_TYPE && types[i].fromLevel <= current) {
+			unlocked.push_back(static_cast<int>(i));
 		}
 	}
-	return std::min(static_cast<int>(random() * unlocked), std::max(unlocked - 1, 0));
+	if (unlocked.empty()) {
+		return 0;
+	}
+	const int count = static_cast<int>(unlocked.size());
+	return unlocked[std::min(static_cast<int>(random() * count), count - 1)];
 }
 
 void Combat::spawn(const Battlefield& field, bool isTowerHunter) {
@@ -186,12 +199,74 @@ void Combat::spawn(const Battlefield& field, bool isTowerHunter) {
 		center = field.tower;
 	}
 	const int type = pickType();
-	flock.push_back({nextId, type, center + around, types[type].health, random() * 3.0f, false,
-	                 isTowerHunter, 0.0f});
+	const float health = types[type].health;
+	flock.push_back({nextId, type, center + around, health, random() * 3.0f, false, isTowerHunter,
+	                 0.0f, health});
 	++nextId;
 }
 
+void Combat::spawnBoss(const Battlefield& field) {
+	const glm::vec3 spot = field.hero + glm::vec3(0.0f, 16.0f, -36.0f);
+	const float health = types[BOSS_TYPE].health * (0.6f + 0.4f * current);
+	// Its health bar shows from the start.
+	// Boss 血條一出場就顯示。
+	flock.push_back({nextId, BOSS_TYPE, spot, health, 0.0f, true, false, 0.0f, health});
+	++nextId;
+	isBossWaiting = false;
+	minionWait = BOSS_MINION_SECONDS;
+	// A breath before the big fight.
+	// 大戰前喘口氣。
+	hero = std::min(hero + heroMax * 0.35f, heroMax);
+	events.push_back({CombatEventKind::BossArrive, spot, spot, BOSS_TYPE, 0.0f, false});
+}
+
+void Combat::moveBoss(Enemy& boss, float seconds, const Battlefield& field) {
+	boss.position += field.heroMoved;
+	const glm::vec3 offset = boss.position - field.hero;
+	const float turn = BOSS_TURN * seconds;
+	glm::vec3 flat(offset.x * std::cos(turn) - offset.z * std::sin(turn), 0.0f,
+	               offset.x * std::sin(turn) + offset.z * std::cos(turn));
+	float distance = glm::length(flat);
+	if (distance > 0.001f) {
+		const float closer =
+		    std::max(distance - types[BOSS_TYPE].speed * seconds, BOSS_REACH * 0.9f);
+		flat *= closer / distance;
+		distance = closer;
+	}
+	float height = offset.y + (6.0f - offset.y) * std::min(seconds, 1.0f);
+	height += std::sin(boss.age * 2.0f) * 3.0f * seconds;
+	boss.position = field.hero + glm::vec3(flat.x, height, flat.z);
+
+	// Negative wind-up is the rest after a blow.
+	// 蓄力值為負代表出手後的喘息。
+	if (distance > BOSS_REACH) {
+		return;
+	}
+	boss.windUp += seconds;
+	if (boss.windUp >= ATTACK_WINDUP) {
+		const float damage = types[BOSS_TYPE].damage;
+		hero = std::max(hero - damage, 0.0f);
+		events.push_back(
+		    {CombatEventKind::HeroHit, field.hero, boss.position, BOSS_TYPE, damage, false});
+		boss.windUp = -BOSS_REST;
+	}
+}
+
 void Combat::spawnEnemies(float seconds, const Battlefield& field) {
+	if (stage == CombatPhase::Defend && quota == 0 && isBossWaiting) {
+		spawnBoss(field);
+	}
+	// While the boss lives it keeps calling helpers.
+	// Boss 還活著時會不斷叫幫手。
+	for (const Enemy& enemy : flock) {
+		if (enemy.type == BOSS_TYPE) {
+			minionWait -= seconds;
+		}
+	}
+	if (stage == CombatPhase::Defend && !isBossWaiting && minionWait <= 0.0f) {
+		minionWait = BOSS_MINION_SECONDS;
+		spawn(field, false);
+	}
 	spawnWait -= seconds;
 	if (spawnWait > 0.0f) {
 		return;
@@ -223,7 +298,7 @@ void Combat::advancePhase(float seconds, const Battlefield& field) {
 		}
 		return;
 	}
-	if (stage == CombatPhase::Defend && quota == 0 && flock.empty()) {
+	if (stage == CombatPhase::Defend && quota == 0 && !isBossWaiting && flock.empty()) {
 		stage = CombatPhase::Cleared;
 		phaseTime = 0.0f;
 		if (current >= lastLevel) {
@@ -245,6 +320,11 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 	for (Enemy& enemy : flock) {
 		const EnemyType& type = types[enemy.type];
 		enemy.age += seconds;
+		if (enemy.type == BOSS_TYPE) {
+			moveBoss(enemy, seconds, field);
+			alive.push_back(enemy);
+			continue;
+		}
 		glm::vec3 goal = field.tower;
 		float reach = TOWER_REACH;
 		if (!enemy.isTowerHunter) {
@@ -274,6 +354,12 @@ void Combat::moveEnemies(float seconds, const Battlefield& field) {
 		const float speed = type.speed * (1.0f + 0.08f * (current - 1));
 		enemy.position += glm::normalize(toGoal) * speed * seconds;
 		enemy.position.y += std::sin(enemy.age * 3.0f) * 1.6f * seconds;
+		if (enemy.type == PUFFER_TYPE) {
+			// Blowfish swerve from side to side.
+			// 河豚左右蛇行。
+			const glm::vec3 side = glm::cross(glm::normalize(toGoal), glm::vec3(0.0f, 1.0f, 0.0f));
+			enemy.position += side * std::cos(enemy.age * 2.6f) * 11.0f * seconds;
+		}
 		alive.push_back(enemy);
 	}
 	flock = alive;

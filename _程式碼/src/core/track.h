@@ -38,6 +38,10 @@ public:
 	bool insertPoint(int after);
 
 	bool removePoint(int index);
+
+	// The rails are broken on this segment and the train jumps across.
+	// 這段沒有鐵軌，列車飛越過去。
+	bool isGapAt(float u) const;
 	bool movePoint(int index, const glm::vec3& position);
 
 	// Text form: the point count, then one "x y z" line per point.
@@ -68,7 +72,15 @@ private:
 	bool hasPoint(int index) const;
 	void rebuild();
 
+	// Carry the up vector along the curve so loops turn the train upside down.
+	// 沿曲線傳遞上方向，垂直迴圈時車身才會翻轉。
+	void buildUps();
+
 	std::vector<glm::vec3> controlPoints;
+	// One flag per point: the segment after it has no rails.
+	// 每個控制點一個旗標：其後的線段沒有鐵軌。
+	std::vector<bool> gaps;
+	std::vector<glm::vec3> ups;
 	SplineType splineType = SplineType::CatmullRom;
 	ArcTable arcTable;
 };

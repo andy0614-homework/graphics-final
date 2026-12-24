@@ -33,9 +33,10 @@ extern "C" __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 extern "C" __declspec(dllimport) unsigned int __stdcall timeBeginPeriod(unsigned int);
 // A Chinese input method would swallow letter keys such as E and R.
 // 中文輸入法會吃掉 E、R 等字母鍵。
-extern "C" __declspec(dllimport) void* __stdcall ImmAssociateContext(void*, void*);
-extern "C" __declspec(dllimport) void* __stdcall ImmGetContext(void*);
-extern "C" void* glfwGetWin32Window(GLFWwindow* window);
+extern "C" __declspec(dllimport) int __stdcall ImmDisableIME(unsigned long);
+// Physical key state, which no input method can swallow.
+// 實體按鍵狀態，輸入法攔不到。
+extern "C" __declspec(dllimport) short __stdcall GetAsyncKeyState(int);
 extern "C" __declspec(dllimport) unsigned long __stdcall GetModuleFileNameW(void*, wchar_t*,
                                                                             unsigned long);
 #endif
@@ -53,11 +54,17 @@ struct Options {
 	int style = -1;
 	bool isStorySkipped = false;
 	bool isStyleMenuOpen = false;
-	int mode = 0;
+	int mode = 1;
 	float fightSeconds = 0.0f;
 	int seed = -1;
 	int weapon = 0;
 	bool isScoped = false;
+	// Screenshot a reload at this fraction.
+	// 截取換彈到這個進度的畫面。
+	float reloadAt = 0.0f;
+	// Screenshot facing the newest enemy.
+	// 截圖時面向最新出現的敵人。
+	bool isLooking = false;
 };
 
 // Everything the GLFW callbacks need.
@@ -108,6 +115,10 @@ Options parseOptions(int argc, char** argv) {
 			options.seed = std::atoi(argv[++i]);
 		} else if (name == "--weapon" && i + 1 < argc) {
 			options.weapon = std::atoi(argv[++i]);
+		} else if (name == "--reload" && i + 1 < argc) {
+			options.reloadAt = std::strtof(argv[++i], nullptr);
+		} else if (name == "--look") {
+			options.isLooking = true;
 		} else if (name == "--scope") {
 			options.isScoped = true;
 		} else if (name == "--skip-story") {
@@ -146,6 +157,36 @@ std::filesystem::path executableFolder(const char* argument) {
 #endif
 }
 
+#ifdef _WIN32
+// Windows virtual key of a GLFW key; letters, digits and space already match.
+// GLFW 按鍵對應的 Windows 虛擬鍵；字母、數字與空白鍵本來就相同。
+int virtualKey(int key) {
+	if (key == GLFW_KEY_TAB) {
+		return 0x09;
+	}
+	if (key == GLFW_KEY_ENTER) {
+		return 0x0D;
+	}
+	if (key == GLFW_KEY_ESCAPE) {
+		return 0x1B;
+	}
+	return key;
+}
+
+// Read the keyboard directly so a Chinese input method cannot block the keys.
+// 直接讀鍵盤，中文輸入法擋不住。
+void pollKeys(GLFWwindow* window, App& app) {
+	static bool wasDown[std::size(KEY_MAP)] = {};
+	const bool isFocused = glfwGetWindowAttrib(window, GLFW_FOCUSED) != 0;
+	for (size_t i = 0; i < std::size(KEY_MAP); ++i) {
+		const bool isDown = isFocused && GetAsyncKeyState(virtualKey(KEY_MAP[i].key)) < 0;
+		if (isDown && !wasDown[i] && !ImGui::GetIO().WantTextInput) {
+			app.hud.apply(KEY_MAP[i].action, app.game, app.camera);
+		}
+		wasDown[i] = isDown;
+	}
+}
+#else
 void onKey(GLFWwindow* window, int key, int, int action, int) {
 	if (action != GLFW_PRESS || ImGui::GetIO().WantTextInput) {
 		return;
@@ -157,6 +198,7 @@ void onKey(GLFWwindow* window, int key, int, int action, int) {
 		}
 	}
 }
+#endif
 
 void onScroll(GLFWwindow* window, double, double offsetY) {
 	if (ImGui::GetIO().WantCaptureMouse) {
@@ -190,14 +232,6 @@ GLFWwindow* createWindow() {
 		return nullptr;
 	}
 	glfwMakeContextCurrent(window);
-#ifdef _WIN32
-	// The game has no text fields, so the window needs no input method.
-	// 遊戲沒有文字欄位，視窗不需要輸入法。
-	ImmAssociateContext(glfwGetWin32Window(window), nullptr);
-	if (ImmGetContext(glfwGetWin32Window(window)) == nullptr) {
-		LOG_INFO("input method detached");
-	}
-#endif
 	// The limiter paces the loop; the compositor prevents tearing in a window.
 	// 由限幀器控制節奏；視窗模式下由合成器避免畫面撕裂。
 	glfwSwapInterval(0);
@@ -213,7 +247,9 @@ GLFWwindow* createWindow() {
 // 啟動 Dear ImGui；先裝自己的回呼，讓它串接。
 void startInterface(GLFWwindow* window, App& app, const std::filesystem::path& assets) {
 	glfwSetWindowUserPointer(window, &app);
+#ifndef _WIN32
 	glfwSetKeyCallback(window, onKey);
+#endif
 	glfwSetScrollCallback(window, onScroll);
 
 	ImGui::CreateContext();
@@ -294,6 +330,7 @@ void runFrame(App& app, GLFWwindow* window, float seconds, float time) {
 	app.renderer.updateEffects(seconds, app.game.mode() == core::GameMode::Shooting);
 	app.hud.combatView.add(events);
 	app.hud.audio.playEvents(events);
+	app.hud.audio.update(app.game, view, seconds);
 	if (app.hud.draw(app.game, app.camera, view)) {
 		app.renderer.rebuildTrack(app.game);
 	}
@@ -339,6 +376,11 @@ void runLoop(App& app, GLFWwindow* window, const Options& options) {
 	int frames = 0;
 	while (!glfwWindowShouldClose(window)) {
 		glfwPollEvents();
+#ifdef _WIN32
+		if (!app.isAutomated) {
+			pollKeys(window, app);
+		}
+#endif
 		const double now = glfwGetTime();
 		float seconds = std::min(static_cast<float>(now - previous), 0.05f);
 		float time = static_cast<float>(now);
@@ -352,6 +394,11 @@ void runLoop(App& app, GLFWwindow* window, const Options& options) {
 			                        static_cast<float>(now - previousStamp) * 1000.0f);
 		}
 		previousStamp = now;
+		// Aim after the first frame, which resets the view on entering the mode.
+		// 第一幀進入模式會重設視角，之後才瞄準。
+		if (isShot && options.isLooking && !app.game.combat().enemies().empty()) {
+			app.camera.aimAt(app.game, app.game.combat().enemies().back().position);
+		}
 		runFrame(app, window, seconds, time);
 
 		// A few frames let the interface settle before the capture.
@@ -379,6 +426,11 @@ int main(int argc, char** argv) {
 	const Options options = parseOptions(argc, argv);
 #ifdef _WIN32
 	timeBeginPeriod(1);
+	// Turn the input method off for the whole program, before any window exists.
+	// 在任何視窗建立前，整個程式停用輸入法。
+	if (ImmDisableIME(static_cast<unsigned long>(-1)) != 0) {
+		LOG_INFO("input method disabled");
+	}
 #endif
 	if (!glfwInit()) {
 		LOG_ERROR("cannot start GLFW");
@@ -462,6 +514,15 @@ int main(int argc, char** argv) {
 		++step;
 		if (step % SHOT_EVERY == 0 && !app.game.combat().enemies().empty()) {
 			shootAtFirstEnemy(app);
+		}
+	}
+	if (options.reloadAt > 0.0f &&
+	    app.game.handleRequest("POST", "/combat/reload", "").code == 200) {
+		const core::Combat& fight = app.game.combat();
+		const float wanted =
+		    fight.weapons()[fight.weaponIndex()].reloadSeconds * (1.0f - options.reloadAt);
+		while (fight.reloadLeft() > wanted) {
+			app.game.update(1.0f / 600.0f);
 		}
 	}
 	if (options.isFinale) {
