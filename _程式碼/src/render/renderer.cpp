@@ -145,6 +145,13 @@ ReloadPose reloadPose(float progress) {
 	return pose;
 }
 
+// The lighthouse shines after the story ends, or once shooting circuits are all fixed.
+// 劇情完成，或射擊模式所有電路修好時，燈塔才會發光。
+bool isLighthouseLit(const core::Game& game) {
+	const bool isPowered = game.mode() == core::GameMode::Shooting && game.combat().faults() == 0;
+	return game.story().isComplete() || isPowered;
+}
+
 }  // namespace
 
 bool Renderer::init(const std::filesystem::path& assets, const core::Game& game) {
@@ -349,10 +356,8 @@ void Renderer::drawWorld(const core::Game& game, const glm::mat4& viewProjection
 			continue;
 		}
 		dimLamp.draw();
-	}  // In shooting the lighthouse shines again once every circuit is fixed.
-	// 射擊模式中，電路全修好燈塔才重新發光。
-	const bool isPowered = game.mode() == core::GameMode::Shooting && game.combat().faults() == 0;
-	if (game.story().isComplete() || isPowered) {
+	}
+	if (isLighthouseLit(game)) {
 		sceneShader.set("uModel", glm::translate(glm::mat4(1.0f), BEACON_POSITION));
 		lantern.draw();
 	}
@@ -690,7 +695,7 @@ void Renderer::draw(const core::Game& game, const View& view, int width, int hei
 	waterShader.set("uWaveOctaves", quality.waveOctaves);
 	drawWater(viewProjection, view.eye, time);
 	drawEffects(game, view);
-	if (game.story().isComplete()) {
+	if (isLighthouseLit(game)) {
 		drawBeams(viewProjection, time);
 	}
 	drawPost(width, height, quality.blurPasses);
